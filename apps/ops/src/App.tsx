@@ -60,7 +60,7 @@ function Queue({
           onChange={(e) => setQ(e.target.value)}
         />
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
+          <option value="">All status</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {s.replaceAll('_', ' ')}
@@ -263,6 +263,7 @@ function Detail({
 
         <section className="card">
           <h3>Update status</h3>
+          <p className="hint">Every change is saved with the actor and note in the audit trail.</p>
           <form onSubmit={submitUpdate} className="update-form">
             <label>
               New status
@@ -303,7 +304,8 @@ function Detail({
           )}
           {error && <p className="error">{error}</p>}
 
-          <h3>Timeline</h3>
+          <h3>Status timeline</h3>
+          <p className="hint">Who changed what, and when.</p>
           <ul className="timeline">
             {(detail.status_history ?? []).length === 0 && (
               <li className="muted">No manual status changes yet.</li>
@@ -323,6 +325,7 @@ function Detail({
           </ul>
 
           <h3>Audit trail</h3>
+          <p className="hint">Permanent log — every action on this claim.</p>
           <ul className="timeline">
             {detail.audit.map((a, i) => (
               <li key={i}>
@@ -335,6 +338,7 @@ function Detail({
           </ul>
 
           <h3>Notifications outbox</h3>
+          <p className="hint">Messages sent to the customer.</p>
           <ul className="timeline">
             {detail.outbox.length === 0 && <li className="muted">Nothing sent.</li>}
             {detail.outbox.map((n, i) => (
@@ -402,6 +406,7 @@ export default function App() {
 
       <main className="page">
         <h1>Claims queue</h1>
+        <p className="page-sub">Click a claim to review its details and update its status.</p>
         {error && <p className="error">{error}</p>}
         {selectedId && detail ? (
           <Detail detail={detail} onBack={() => setSelectedId(null)} onUpdated={onUpdated} />
