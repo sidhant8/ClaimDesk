@@ -18,9 +18,10 @@ Persistence rules:
 """
 import json
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
-from rules import notification_payload as rules_notification_payload
+import rules
 
 SERVER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SERVER_DIR.parent
@@ -246,7 +247,7 @@ def create_claim(conn: sqlite3.Connection, claim: dict, evaluation: dict) -> Non
         ),
     )
     for template in evaluation["notifications"]:
-        payload = rules_notification_payload(template, claim, evaluation)
+        payload = rules.notification_payload(template, claim, evaluation)
         conn.execute(
             "INSERT INTO notifications (claim_id, template, payload, created_at) VALUES (?,?,?,?)",
             (claim["claim_id"], template, json.dumps(payload), claim["reported_at"]),
@@ -301,3 +302,68 @@ def get_claim(conn: sqlite3.Connection, claim_id: str) -> dict | None:
         )
     ]
     return d
+
+
+# B4 templates emitted when ops sets a status directly. REJECT_RECOMMENDED gets
+# NO automatic message (kit B4: a human must confirm before the customer is
+# told) — statuses not listed here emit nothing on update.
+B4_UPDATE_TEMPLATES = {
+    "DOCS_PENDING": "DOCS_MISSING",
+    "FAST_TRACK_APPROVED": "APPROVED",
+    "CUSTOMER_CONFIRMATION_PENDING": "NCB_ADVISORY",
+}
+
+
+def update_claim_status(
+    conn: sqlite3.Connection, claim_id: str, new_status: str, note: str, actor: str
+) -> dict | None:
+    """Ops update: set status, stamp status_updated_at, append one audit_log row,
+    add a status_history entry to the claim, and write B4 outbox rows where the
+    kit maps the new status to a template. Returns None if the claim is unknown."""
+    row = conn.execute("SELECT data FROM claims WHERE claim_id=?", (claim_id,)).fetchone()
+    if not row:
+        return None
+
+    d = json.loads(row["data"])
+    old_status = d["status"]
+    now = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")  # naive IST, no suffix
+
+    d["status"] = new_status
+    d["status_updated_at"] = now
+    d.setdefault("status_history", []).append(
+        {"from": old_status, "to": new_status, "at": now, "actor": actor, "note": note}
+    )
+    conn.execute(
+        "UPDATE claims SET status=?, status_updated_at=?, data=? WHERE claim_id=?",
+        (new_status, now, json.dumps(d), claim_id),
+    )
+
+    conn.execute(
+        "INSERT INTO audit_log (claim_id, actor, action, note, created_at) VALUES (?,?,?,?,?)",
+        (claim_id, actor, "STATUS_UPDATED", note, now),
+    )
+
+    template = B4_UPDATE_TEMPLATES.get(new_status)
+    if template:
+        evaluation = d.get("evaluation") or {}
+        evaluation = {
+            "status": new_status,
+            "estimated_payable_inr": evaluation.get(
+                "estimated_payable_inr", d.get("approved_amount_inr")
+            ),
+            "missing_documents": rules.missing_documents(d),
+        }
+        payload = rules.notification_payload(template, d, evaluation)
+        conn.execute(
+            "INSERT INTO notifications (claim_id, template, payload, created_at) VALUES (?,?,?,?)",
+            (claim_id, template, json.dumps(payload), now),
+        )
+
+    conn.commit()
+    return {
+        "claim_id": claim_id,
+        "previous_status": old_status,
+        "status": new_status,
+        "status_updated_at": now,
+        "notification": template,
+    }

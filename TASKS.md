@@ -23,8 +23,8 @@ step passes. Commands assume repo root.
 - **Verify:** file a claim in the UI → claim_id shown; same payload via `curl` returns a contract-shaped response; row exists in SQLite; claim appears in ops queue (cross-visibility ①).
 
 ## 4. Ops queue and audited updates
-- [ ] Queue on :3001: table with filters (status, claim type, flag, search) + detail view.
-- [ ] `POST /api/claims/{id}/updates` `{new_status, note, actor}`: updates status + `status_updated_at`, writes `audit_log` row, writes B4 outbox rows where applicable.
+- [x] Queue on :3001: table with filters (status, claim type, flag, search) + detail view.
+- [x] `POST /api/claims/{id}/updates` `{new_status, note, actor}`: updates status + `status_updated_at`, writes `audit_log` row, writes B4 outbox rows where applicable.
 - **Verify:** after reset ops lists 13 claims; update one → audit row +1 with correct actor/note/timestamp; note visible in detail timeline.
 
 ## 5. Customer tracking

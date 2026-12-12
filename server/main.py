@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 import db
 import rules
@@ -113,6 +114,36 @@ def get_claim(claim_id: str) -> dict:
         if claim is None:
             raise HTTPException(status_code=404, detail=f"unknown claim_id: {claim_id}")
         return claim
+    finally:
+        conn.close()
+
+
+class ClaimUpdate(BaseModel):
+    """Body for the audited ops update endpoint."""
+
+    new_status: str
+    note: str = ""
+    actor: str
+
+
+@app.post("/api/claims/{claim_id}/updates")
+def update_claim(claim_id: str, update: ClaimUpdate) -> dict:
+    """App-only (additive): ops status update with an audit trail.
+
+    Sets status + status_updated_at, appends one audit_log row, and writes
+    B4 outbox rows where the kit maps the new status to a template
+    (never for REJECT_RECOMMENDED — a human is confirming right here)."""
+    new_status = update.new_status.strip()
+    actor = update.actor.strip()
+    if not new_status or not actor:
+        raise HTTPException(status_code=400, detail="new_status and actor are required")
+
+    conn = db.connect()
+    try:
+        result = db.update_claim_status(conn, claim_id, new_status, update.note.strip(), actor)
+        if result is None:
+            raise HTTPException(status_code=404, detail=f"unknown claim_id: {claim_id}")
+        return result
     finally:
         conn.close()
 
