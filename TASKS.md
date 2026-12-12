@@ -32,8 +32,8 @@ step passes. Commands assume repo root.
 - **Verify:** ops update on :3001 → visible on :3000 track view (cross-visibility ②); unknown id → not-found state; seed `CL-0101` renders as SETTLED.
 
 ## 6. Level 2 rules and judge API
-- [ ] `server/rules.py`: payout (M2–M5, M9: per-line depreciation, metal-by-age in full months with day-reached rule, zero-dep first-2-approved, ₹1,000 deductible, clamp [0, IDV], theft = IDV − 1000), B2 flags, triage R1–R8 first-match-wins, B4 outbox on filing.
-- [ ] Wire into `POST /api/claims` with exact contract fields.
+- [x] `server/rules.py`: payout (M2–M5, M9: per-line depreciation, metal-by-age in full months with day-reached rule, zero-dep first-2-approved, ₹1,000 deductible, clamp [0, IDV], theft = IDV − 1000), B2 flags, triage R1–R8 first-match-wins, B4 outbox on filing.
+- [x] Wire into `POST /api/claims` with exact contract fields.
 - **Verify:** `python3 check_practice.py http://localhost:8000` → 7/7 PASS; spot-check metal bracket boundaries (months 6/7, 12/13, 24/25, 36/37, 48/49, 60/61), 3rd zero-dep claim, duplicate within 3 days, NCB-advisory case.
 
 ## 7. SLA job and practice checker

@@ -78,7 +78,8 @@ def file_claim(claim: dict) -> dict:
             raise HTTPException(status_code=409, detail=f"claim_id already exists: {claim['claim_id']}")
 
         garage = db.get_garage(conn, claim.get("garage_id"))
-        evaluation = rules.evaluate(claim, policy, garage)
+        existing = db.claims_for_policy(conn, claim["policy_no"])
+        evaluation = rules.evaluate(claim, policy, garage, existing)
         claim = {**claim, "claim_id": claim.get("claim_id") or db.next_claim_id(conn)}
         db.create_claim(conn, claim, evaluation)
         conn.commit()

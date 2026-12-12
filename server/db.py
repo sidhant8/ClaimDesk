@@ -258,6 +258,13 @@ def create_claim(conn: sqlite3.Connection, claim: dict, evaluation: dict) -> Non
     )
 
 
+def claims_for_policy(conn: sqlite3.Connection, policy_no: str) -> list[dict]:
+    """Stored claim dicts for one policy — the existing-claims input that
+    duplicate / zero-dep rules evaluate against."""
+    rows = conn.execute("SELECT data FROM claims WHERE policy_no=?", (policy_no,)).fetchall()
+    return [json.loads(r["data"]) for r in rows]
+
+
 def list_claims(conn: sqlite3.Connection) -> list[dict]:
     """Queue view: one row per claim, seed and customer filings alike."""
     out = []
@@ -355,12 +362,15 @@ def update_claim_status(
     template = B4_UPDATE_TEMPLATES.get(new_status)
     if template:
         evaluation = d.get("evaluation") or {}
+        prow = conn.execute("SELECT data FROM policies WHERE policy_no=?", (d["policy_no"],)).fetchone()
+        stake = rules.ncb_at_stake_inr(json.loads(prow["data"])) if prow else 0
         evaluation = {
             "status": new_status,
             "estimated_payable_inr": evaluation.get(
                 "estimated_payable_inr", d.get("approved_amount_inr")
             ),
             "missing_documents": rules.missing_documents(d),
+            "ncb_at_stake_inr": stake,
         }
         payload = rules.notification_payload(template, d, evaluation)
         conn.execute(
