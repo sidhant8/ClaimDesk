@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import db
+import agents
 import recommend
 import rules
 
@@ -199,6 +200,84 @@ def list_images(claim_id: str) -> dict:
         if not conn.execute("SELECT 1 FROM claims WHERE claim_id=?", (claim_id,)).fetchone():
             raise HTTPException(status_code=404, detail=f"unknown claim_id: {claim_id}")
         return {"images": db.list_images(conn, claim_id)}
+    finally:
+        conn.close()
+
+
+# --- AI assistants (Level 3, product-owner approved; additive) ---------------
+# Heuristic-first: grounded answers composed from live data + the rules engine.
+# If CLAIMDESK_LLM_KEY / OPENAI_API_KEY is set, an LLM refines the wording and
+# the heuristic composer remains the guaranteed fallback.
+
+
+class FilingAsk(BaseModel):
+    """One customer question plus the current filing-form draft."""
+
+    question: str
+    draft: ClaimPreview
+
+
+@app.post("/api/assistant/filing")
+def assistant_filing(ask: FilingAsk) -> dict:
+    """Filing assistant: answers grounded in the live draft + rules engine."""
+    form = ask.draft.model_dump()
+    conn = db.connect()
+    try:
+        policy = db.get_policy(conn, form["policy_no"]) if form["policy_no"] else None
+        garage = db.get_garage(conn, form["garage_id"])
+        garages = db.list_garages(conn)
+        existing = db.claims_for_policy(conn, form["policy_no"]) if policy else []
+
+        evaluation = None
+        if policy:
+            draft = {
+                **form,
+                "claim_id": "ASSIST",
+                "claim_type": form["claim_type"] or "accident",
+                "incident_date": form["incident_date"] or policy["start_date"],
+                "reported_at": form["reported_at"] or f"{policy['start_date']}T12:00:00",
+            }
+            try:
+                evaluation = rules.evaluate(draft, policy, garage, existing)
+            except ValueError:
+                evaluation = None
+
+        return agents.filing_reply(ask.question, form, policy, garage, garages, evaluation, existing)
+    finally:
+        conn.close()
+
+
+class OpsAsk(BaseModel):
+    """One ops question about a stored claim."""
+
+    claim_id: str
+    question: str
+
+
+@app.post("/api/assistant/ops")
+def assistant_ops(ask: OpsAsk) -> dict:
+    """Claims-receiver assistant: answers grounded in the stored claim."""
+    conn = db.connect()
+    try:
+        claim = db.get_claim(conn, ask.claim_id.strip().upper())
+        if claim is None:
+            raise HTTPException(status_code=404, detail=f"unknown claim_id: {ask.claim_id}")
+        policy = db.get_policy(conn, claim["policy_no"])
+        garage = db.get_garage(conn, claim.get("garage_id"))
+        existing = db.claims_for_policy(conn, claim["policy_no"])
+
+        # Seed claims carry no stored evaluation (they were seeded, not filed):
+        # evaluate live with the real engine (excluding the claim itself from
+        # the existing-claims input) so every agent answer stays grounded.
+        if policy and not claim.get("evaluation"):
+            clean = {k: v for k, v in claim.items() if k not in ("evaluation", "photos", "outbox", "audit", "policy", "status_history")}
+            others = [c for c in existing if c.get("claim_id") != claim["claim_id"]]
+            try:
+                claim["evaluation"] = rules.evaluate(clean, policy, garage, others)
+            except ValueError:
+                claim["evaluation"] = None
+
+        return agents.ops_reply(ask.question, claim, policy, garage, existing)
     finally:
         conn.close()
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import type { ClaimDetail, QueueClaim, UpdateResult } from './types'
 import './App.css'
@@ -147,6 +147,44 @@ function Detail({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [lastResult, setLastResult] = useState<UpdateResult | null>(null)
+
+  // Claims-receiver assistant (Level 3): grounded in this stored claim.
+  const [copilotBusy, setCopilotBusy] = useState(false)
+  const [copilotQ, setCopilotQ] = useState('')
+  const [copilotMsgs, setCopilotMsgs] = useState<{ role: 'user' | 'bot'; text: string; suggestions?: string[] }[]>([
+    {
+      role: 'bot',
+      text: 'Claims-receiver assistant ready 🤖 — I read this claim, its policy history and the kit rules.',
+      suggestions: ['Summarize this claim', 'Why this status?', 'What should I do next?', 'Any risks?'],
+    },
+  ])
+  const copilotEndRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    copilotEndRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [copilotMsgs, copilotBusy])
+
+  async function askCopilot(q: string) {
+    const question = q.trim()
+    if (!question || copilotBusy) return
+    setCopilotMsgs((prev) => [...prev, { role: 'user', text: question }])
+    setCopilotQ('')
+    setCopilotBusy(true)
+    try {
+      const res = await api<{ reply: string; suggestions: string[] }>('/api/assistant/ops', {
+        method: 'POST',
+        body: JSON.stringify({ claim_id: detail.claim_id, question }),
+      })
+      setCopilotMsgs((prev) => [...prev, { role: 'bot', text: res.reply, suggestions: res.suggestions }])
+    } catch (err) {
+      setCopilotMsgs((prev) => [
+        ...prev,
+        { role: 'bot', text: err instanceof Error && err.message.startsWith('404') ? 'Unknown claim.' : 'Assistant unavailable right now — try again.' },
+      ])
+    } finally {
+      setCopilotBusy(false)
+    }
+  }
 
   const evaluation = detail.evaluation
   const gross = (detail.estimate ?? []).reduce((s, l) => s + (Number(l.amount_inr) || 0), 0)
@@ -375,6 +413,49 @@ function Detail({
           </ul>
         </section>
       </div>
+
+      <section className="card copilot">
+        <h3>🤖 Claims-receiver assistant</h3>
+        <p className="hint">Grounded in this claim, its policy and the kit rules — nothing invented.</p>
+        <div className="chat-msgs dark">
+          {copilotMsgs.map((m, i) => (
+            <div key={i} className={`chat-msg ${m.role}`}>
+              <p>{m.text}</p>
+              {m.suggestions?.length ? (
+                <div className="chat-chips">
+                  {m.suggestions.map((s) => (
+                    <button key={s} type="button" onClick={() => askCopilot(s)}>
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ))}
+          {copilotBusy && (
+            <div className="chat-msg bot">
+              <p>…</p>
+            </div>
+          )}
+          <div ref={copilotEndRef} />
+        </div>
+        <form
+          className="chat-input dark"
+          onSubmit={(e) => {
+            e.preventDefault()
+            askCopilot(copilotQ)
+          }}
+        >
+          <input
+            value={copilotQ}
+            onChange={(e) => setCopilotQ(e.target.value)}
+            placeholder="Ask about routing, risks, payout math, next step…"
+          />
+          <button type="submit" disabled={copilotBusy || !copilotQ.trim()} aria-label="Send">
+            ➤
+          </button>
+        </form>
+      </section>
     </>
   )
 }
@@ -432,7 +513,7 @@ export default function App() {
         <p className="page-sub">Click a claim to review its details and update its status.</p>
         {error && <p className="error">{error}</p>}
         {selectedId && detail ? (
-          <Detail detail={detail} onBack={() => setSelectedId(null)} onUpdated={onUpdated} />
+          <Detail key={detail.claim_id} detail={detail} onBack={() => setSelectedId(null)} onUpdated={onUpdated} />
         ) : selectedId ? (
           <p className="muted">Loading claim…</p>
         ) : (

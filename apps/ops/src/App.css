@@ -476,6 +476,51 @@ select option {
   filter: brightness(1.1);
 }
 
+/* ---------- claims-receiver copilot ---------- */
+
+.copilot {
+  margin-top: 1rem;
+  border-color: rgba(124, 156, 255, 0.35);
+}
+
+.copilot h3 {
+  margin-top: 0;
+}
+
+.chat-msgs.dark {
+  height: 300px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.chat-msg.user {
+  background: var(--accent-strong);
+  color: #fff;
+}
+
+.chat-msg.bot {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.chat-chips button {
+  background: rgba(124, 156, 255, 0.12);
+  border: 1px solid rgba(124, 156, 255, 0.35);
+  color: var(--accent);
+}
+
+.chat-chips button:hover {
+  background: rgba(124, 156, 255, 0.22);
+}
+
+.chat-input.dark {
+  border-top: none;
+  padding: 0.6rem 0 0;
+  background: transparent;
+}
+
 /* update form */
 
 .update-form label {

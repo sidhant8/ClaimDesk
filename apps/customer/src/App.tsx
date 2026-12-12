@@ -217,6 +217,62 @@ export default function App() {
   const [photoError, setPhotoError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  // Filing assistant chat (Level 3): grounded in the live draft via the API.
+  const [chatOpen, setChatOpen] = useState(false)
+  const [chatBusy, setChatBusy] = useState(false)
+  const [chatQ, setChatQ] = useState('')
+  const [chatMsgs, setChatMsgs] = useState<{ role: 'user' | 'bot'; text: string; suggestions?: string[] }[]>([
+    {
+      role: 'bot',
+      text: "Hi! I'm your filing assistant 🤖 — I can see this form as you fill it. Ask me anything.",
+      suggestions: ['What documents do I need?', 'How does the payout work?', 'Which garage should I pick?', 'Why this status?'],
+    },
+  ])
+  const chatEndRef = useRef<HTMLDivElement>(null)
+
+  // The draft exactly as it would be filed — shared by preview and assistant.
+  function currentDraft() {
+    return {
+      policy_no: policyNo || undefined,
+      claim_type: claimType,
+      incident_date: incidentDate || undefined,
+      reported_at: reportedAt ? (reportedAt.length === 16 ? `${reportedAt}:00` : reportedAt) : undefined,
+      garage_id: garageId || undefined,
+      description,
+      declarations: {
+        driver_had_valid_licence: validLicence,
+        alcohol_involved: alcohol,
+        commercial_use: commercial,
+        cause,
+      },
+      documents_submitted: REQUIRED_DOCS[claimType].filter((d) => docs.has(d)),
+      estimate: lines.map((l) => ({ ...l, amount_inr: Number(l.amount_inr) || 0 })),
+    }
+  }
+
+  async function askAssistant(q: string) {
+    const question = q.trim()
+    if (!question || chatBusy) return
+    setChatMsgs((prev) => [...prev, { role: 'user', text: question }])
+    setChatQ('')
+    setChatBusy(true)
+    try {
+      const res = await api<{ reply: string; suggestions: string[] }>('/api/assistant/filing', {
+        method: 'POST',
+        body: JSON.stringify({ question, draft: currentDraft() }),
+      })
+      setChatMsgs((prev) => [...prev, { role: 'bot', text: res.reply, suggestions: res.suggestions }])
+    } catch {
+      setChatMsgs((prev) => [...prev, { role: 'bot', text: 'I could not reach the claims brain just now — try again in a moment.' }])
+    } finally {
+      setChatBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [chatMsgs, chatBusy])
+
   useEffect(() => {
     api<{ status: string }>('/health')
       .then((h) => setHealth(h.status === 'ok' ? 'ok' : 'down'))
@@ -263,17 +319,7 @@ export default function App() {
       try {
         const res = await api<PreviewResponse>('/api/claims/preview', {
           method: 'POST',
-          body: JSON.stringify({
-            policy_no: policyNo,
-            claim_type: claimType,
-            incident_date: incidentDate || undefined,
-            reported_at: reportedAt ? (reportedAt.length === 16 ? `${reportedAt}:00` : reportedAt) : undefined,
-            garage_id: garageId || undefined,
-            description,
-            declarations: { driver_had_valid_licence: validLicence, alcohol_involved: alcohol, commercial_use: commercial, cause },
-            documents_submitted: REQUIRED_DOCS[claimType].filter((d) => docs.has(d)),
-            estimate: lines.map((l) => ({ ...l, amount_inr: Number(l.amount_inr) || 0 })),
-          }),
+          body: JSON.stringify(currentDraft()),
         })
         setPreview(res)
       } catch {
@@ -356,23 +402,7 @@ export default function App() {
     setError('')
     setSubmitting(true)
     try {
-      const payload = {
-        policy_no: policyNo,
-        claim_type: claimType,
-        incident_date: incidentDate,
-        reported_at: reportedAt.length === 16 ? `${reportedAt}:00` : reportedAt,
-        garage_id: garageId,
-        description,
-        declarations: {
-          driver_had_valid_licence: validLicence,
-          alcohol_involved: alcohol,
-          commercial_use: commercial,
-          cause,
-        },
-        documents_submitted: REQUIRED_DOCS[claimType].filter((d) => docs.has(d)),
-        estimate: lines.map((l) => ({ ...l, amount_inr: Number(l.amount_inr) || 0 })),
-      }
-      const res = await api<ClaimResponse>('/api/claims', { method: 'POST', body: JSON.stringify(payload) })
+      const res = await api<ClaimResponse>('/api/claims', { method: 'POST', body: JSON.stringify(currentDraft()) })
       const uploaded = photos.length ? await uploadPhotos(res.claim_id) : []
       setUploadedPhotos(uploaded)
       setPhotos([])
@@ -731,6 +761,63 @@ export default function App() {
           <p className="reassure">🔒 Your details stay private · 💬 Every update lands here · ⚡ Small claims are auto-approved</p>
         </form>
       </main>
+
+      <button
+        type="button"
+        className={`chat-fab ${chatOpen ? 'open' : ''}`}
+        onClick={() => setChatOpen((o) => !o)}
+        aria-label="Filing assistant"
+      >
+        {chatOpen ? '✕' : '🤖'}
+      </button>
+
+      {chatOpen && (
+        <section className="chat-panel" aria-label="Filing assistant">
+          <header className="chat-head">
+            <span>
+              🤖 Filing assistant <em>grounded in your form</em>
+            </span>
+          </header>
+          <div className="chat-msgs">
+            {chatMsgs.map((m, i) => (
+              <div key={i} className={`chat-msg ${m.role}`}>
+                <p>{m.text}</p>
+                {m.suggestions?.length ? (
+                  <div className="chat-chips">
+                    {m.suggestions.map((s) => (
+                      <button key={s} type="button" onClick={() => askAssistant(s)}>
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ))}
+            {chatBusy && (
+              <div className="chat-msg bot">
+                <p>…</p>
+              </div>
+            )}
+            <div ref={chatEndRef} />
+          </div>
+          <form
+            className="chat-input"
+            onSubmit={(e) => {
+              e.preventDefault()
+              askAssistant(chatQ)
+            }}
+          >
+            <input
+              value={chatQ}
+              onChange={(e) => setChatQ(e.target.value)}
+              placeholder="Ask about documents, payout, garage…"
+            />
+            <button type="submit" disabled={chatBusy || !chatQ.trim()} aria-label="Send">
+              ➤
+            </button>
+          </form>
+        </section>
+      )}
 
       <footer className="footer">ClaimDesk · ACKO Buildathon demo · synthetic data, not a real insurer</footer>
     </div>

@@ -83,6 +83,11 @@ Additive endpoints the UIs use:
 - `POST /api/claims/preview` — dry-run of the filing engine for the form's
   live smart check (returns the projected evaluation + per-field
   recommendations; persists nothing)
+- `POST /api/assistant/filing` — customer filing assistant (grounded chat; set
+  `CLAIMDESK_LLM_KEY`/`OPENAI_API_KEY` for the optional LLM refinement, always
+  falls back to the built-in heuristic brain)
+- `POST /api/assistant/ops` — ops claims-receiver assistant (summarize, route
+  explanation R1–R8, next action + draft note, risks, payout math)
 - `GET /api/policies` · `GET /api/garages`
 
 ## Layout
