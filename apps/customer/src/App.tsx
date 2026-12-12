@@ -22,6 +22,51 @@ const PART_TYPES = ['plastic', 'rubber', 'fibreglass', 'glass', 'paint', 'labour
 // Declaration causes — M-6 exclusions need mechanical/wear-and-tear to be selectable.
 const CAUSES = ['collision', 'fire', 'theft', 'flood', 'glass', 'mechanical_breakdown', 'wear_and_tear', 'other']
 
+// Image-like icon tiles — inline, so the demo runs fully offline.
+const DOC_ICONS: Record<string, string> = {
+  RC: '🚘',
+  DRIVING_LICENCE: '🪪',
+  REPAIR_ESTIMATE: '🧾',
+  PHOTOS: '📷',
+  FIR: '🚨',
+  BOTH_KEYS: '🔑',
+}
+
+// Hand-drawn hero illustration: car + approval shield (pure SVG, no assets).
+function HeroArt() {
+  return (
+    <svg viewBox="0 0 220 170" className="hero-art" aria-hidden="true">
+      <defs>
+        <linearGradient id="carBody" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.97" />
+          <stop offset="1" stopColor="#d7f2e6" stopOpacity="0.92" />
+        </linearGradient>
+        <linearGradient id="shieldGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffd166" />
+          <stop offset="1" stopColor="#ffb347" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="110" cy="150" rx="92" ry="9" fill="rgba(6,78,59,0.25)" />
+      <rect x="18" y="132" width="184" height="7" rx="3.5" fill="rgba(255,255,255,0.35)" />
+      <path
+        d="M32 122 c0-14 10-24 26-26 l14-16 c4-5 10-8 17-8 h32 c8 0 15 4 19 10 l10 15 c18 3 28 11 28 25 v6 c0 4-3 6-7 6 h-132 c-4 0-7-2-7-6 z"
+        fill="url(#carBody)"
+      />
+      <path d="M80 82 h28 v-9 c0-2 2-4 4-4 h12 l13 17 z" fill="#8fd3bd" />
+      <path d="M118 69 h16 c5 0 9 2 12 6 l8 12 h-36 z" fill="#8fd3bd" />
+      <circle cx="68" cy="130" r="12" fill="#12212e" />
+      <circle cx="68" cy="130" r="5" fill="#8fd3bd" />
+      <circle cx="154" cy="130" r="12" fill="#12212e" />
+      <circle cx="154" cy="130" r="5" fill="#8fd3bd" />
+      <path d="M176 22 l20 8 v15 c0 13-9 22-20 26 -11-4-20-13-20-26 v-15 z" fill="url(#shieldGrad)" stroke="#ffffff" strokeWidth="3.5" />
+      <path d="M167 47 l7 7 13-14" stroke="#12212e" strokeWidth="4.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="42" cy="42" r="4" fill="rgba(255,255,255,0.7)" />
+      <circle cx="206" cy="70" r="5" fill="rgba(255,255,255,0.5)" />
+      <circle cx="26" cy="96" r="3" fill="rgba(255,255,255,0.6)" />
+    </svg>
+  )
+}
+
 function nowLocalMinutes(): string {
   // datetime-local value, second precision added on submit.
   const d = new Date()
@@ -250,39 +295,48 @@ export default function App() {
       </header>
 
       <section className="hero">
-        <p className="hero-eyebrow">Car insurance claims, minus the headache</p>
-        <h1>
-          Claim it in minutes.
-          <br />
-          Not days.
-        </h1>
-        <p className="hero-sub">
-          No paperwork maze. No hold music. Tell us what happened, tick a short checklist, and watch your payout
-          update in real time.
-        </p>
-        <a className="cta" href="#file-claim">
-          Start my claim — it's free →
-        </a>
-        <ul className="trust-row">
-          <li>⚡ 2-minute filing</li>
-          <li>📄 No uploads needed yet</li>
-          <li>🔍 Live status tracking</li>
-          <li>🤝 Real humans when it matters</li>
-        </ul>
+        <div className="hero-inner">
+          <div className="hero-copy">
+            <p className="hero-eyebrow">Car insurance claims, minus the headache</p>
+            <h1>
+              Claim it in minutes.
+              <br />
+              Not days.
+            </h1>
+            <p className="hero-sub">
+              No paperwork maze. No hold music. Tell us what happened, tick a short checklist, and watch your
+              payout update in real time.
+            </p>
+            <a className="cta" href="#file-claim">
+              Start my claim — it's free →
+            </a>
+            <ul className="trust-row">
+              <li>⚡ 2-minute filing</li>
+              <li>📄 No uploads needed yet</li>
+              <li>🔍 Live status tracking</li>
+              <li>🤝 Real humans when it matters</li>
+            </ul>
+          </div>
+          <div className="hero-visual">
+            <HeroArt />
+            <span className="float-chip chip-a">⚡ Fast-track approval</span>
+            <span className="float-chip chip-b">💸 Live payout estimate</span>
+          </div>
+        </div>
 
         <ol className="steps">
           <li>
-            <span className="step-num">1</span>
+            <span className="step-tile t1">📝</span>
             <strong>Tell us what happened</strong>
             <small>About 2 minutes, no jargon</small>
           </li>
           <li>
-            <span className="step-num">2</span>
+            <span className="step-tile t2">📄</span>
             <strong>Tick the document checklist</strong>
             <small>Photos and scans can wait</small>
           </li>
           <li>
-            <span className="step-num">3</span>
+            <span className="step-tile t3">💸</span>
             <strong>Track it to your bank account</strong>
             <small>Every update, live</small>
           </li>
@@ -297,7 +351,9 @@ export default function App() {
 
         <form className="card" onSubmit={submit}>
           <fieldset>
-            <legend>🚗 Your car & the incident</legend>
+            <legend>
+              <span className="legend-icon li-car">🚗</span>Your car &amp; the incident
+            </legend>
             <label>
               Your policy
               <select value={policyNo} onChange={(e) => setPolicyNo(e.target.value)} required>
@@ -369,7 +425,9 @@ export default function App() {
           </fieldset>
 
           <fieldset>
-            <legend>✅ Quick declarations</legend>
+            <legend>
+              <span className="legend-icon li-decl">✅</span>Quick declarations
+            </legend>
             <p className="fieldset-hint">Honest answers keep your claim moving fast.</p>
             <label className="check">
               <input type="checkbox" checked={validLicence} onChange={(e) => setValidLicence(e.target.checked)} />
@@ -396,13 +454,16 @@ export default function App() {
           </fieldset>
 
           <fieldset>
-            <legend>📄 Document checklist</legend>
+            <legend>
+              <span className="legend-icon li-docs">📄</span>Document checklist
+            </legend>
             <p className="fieldset-hint">
               Just tick what you have on hand — this is a checklist, not an upload. You can send everything later.
             </p>
             {REQUIRED_DOCS[claimType].map((doc) => (
               <label className={`doc-check ${docs.has(doc) ? 'ticked' : ''}`} key={doc}>
                 <input type="checkbox" checked={docs.has(doc)} onChange={() => toggleDoc(doc)} />
+                <span className="doc-icon">{DOC_ICONS[doc] ?? '📄'}</span>
                 <span className="doc-name">{doc.replaceAll('_', ' ')}</span>
                 <span className="doc-state">{docs.has(doc) ? 'have it ✓' : 'missing'}</span>
               </label>
@@ -410,7 +471,9 @@ export default function App() {
           </fieldset>
 
           <fieldset>
-            <legend>🧾 Repair estimate</legend>
+            <legend>
+              <span className="legend-icon li-est">🧾</span>Repair estimate
+            </legend>
             <p className="fieldset-hint">Ballpark is fine — the garage's final quote is what counts.</p>
             {lines.map((line, i) => (
               <div className="estimate-line" key={i}>

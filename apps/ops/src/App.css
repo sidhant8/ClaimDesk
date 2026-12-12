@@ -1,24 +1,29 @@
-/* ClaimDesk ops app — efficient queue + audited detail (Task 4). */
+/* ClaimDesk ops app — dark workstation theme. Deliberately the opposite of the
+   bright customer app: dense, serious, focused on data. */
 
 * {
   box-sizing: border-box;
 }
 
 :root {
-  --ink: #12212e;
-  --muted: #51606e;
-  --line: #dbe3ea;
-  --accent: #0b5fff;
-  --accent-dark: #0a52dd;
-  --green: #00b386;
-  --green-dark: #067a6e;
-  --red: #e5484d;
+  --bg: #0b1220;
+  --panel: #111a2c;
+  --panel-2: #0e1626;
+  --ink: #e6edf7;
+  --muted: #8fa3bf;
+  --line: #22304a;
+  --line-soft: #1a2740;
+  --accent: #7c9cff;
+  --accent-strong: #4f6ef7;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
 }
 
 body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: #f5f7fa;
+  background: var(--bg);
   color: var(--ink);
 }
 
@@ -33,7 +38,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0.7rem 1.25rem;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(13, 20, 35, 0.95);
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
@@ -43,6 +48,7 @@ body {
 
 .logo {
   font-size: 1.05rem;
+  color: var(--ink);
 }
 
 .logo strong {
@@ -61,15 +67,16 @@ body {
   height: 8px;
   border-radius: 50%;
   margin-right: 6px;
-  background: #cbd5e0;
+  background: #33415c;
 }
 
 .api-dot.ok::before {
-  background: var(--green);
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.15);
 }
 
 .api-dot.down::before {
-  background: var(--red);
+  background: var(--bad);
 }
 
 .page {
@@ -99,19 +106,19 @@ h1 {
 
 h3 {
   font-size: 0.95rem;
-  margin: 1.2rem 0 0.5rem;
+  margin: 1.2rem 0 0.25rem;
 }
 
-h3:first-child {
+h3:first-of-type {
   margin-top: 0;
 }
 
 .card {
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 1.1rem 1.25rem;
-  box-shadow: 0 1px 3px rgb(16 24 40 / 6%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 /* ---------- toolbar + queue table ---------- */
@@ -128,18 +135,28 @@ select,
 textarea {
   font: inherit;
   padding: 0.5rem 0.6rem;
-  border: 1px solid #c6cfd8;
+  border: 1px solid #2a3a58;
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel-2);
   color: var(--ink);
   width: 100%;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #5c6f8e;
 }
 
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid #9dc0ff;
+  outline: 2px solid rgba(124, 156, 255, 0.45);
   border-color: var(--accent);
+}
+
+select option {
+  background: var(--panel);
+  color: var(--ink);
 }
 
 .count {
@@ -151,7 +168,7 @@ textarea:focus {
 .queue {
   width: 100%;
   border-collapse: collapse;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
@@ -160,18 +177,18 @@ textarea:focus {
 
 .queue th {
   text-align: left;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--muted);
-  background: #f7f9fb;
+  background: var(--panel-2);
   padding: 0.55rem 0.75rem;
   border-bottom: 1px solid var(--line);
 }
 
 .queue td {
   padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid #eef1f5;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .queue tbody tr {
@@ -179,7 +196,7 @@ textarea:focus {
 }
 
 .queue tbody tr:hover {
-  background: #f4f8ff;
+  background: #16223a;
 }
 
 .queue .empty {
@@ -192,6 +209,7 @@ textarea:focus {
 .mono {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   font-size: 0.84rem;
+  color: #b9c8e2;
 }
 
 .num {
@@ -205,59 +223,66 @@ textarea:focus {
 }
 
 .src {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 0.12rem 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.14rem 0.55rem;
   border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .src.customer {
-  background: #eef4ff;
+  background: rgba(124, 156, 255, 0.16);
   color: var(--accent);
 }
 
 .src.seed {
-  background: #f1f3f5;
+  background: rgba(143, 163, 191, 0.12);
   color: var(--muted);
 }
 
-/* ---------- badges ---------- */
+/* ---------- badges (dark variants) ---------- */
 
 .badge {
   display: inline-block;
-  padding: 0.16rem 0.6rem;
+  padding: 0.18rem 0.62rem;
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.71rem;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   white-space: nowrap;
+  border: 1px solid transparent;
 }
 
 .badge.fast_track_approved,
 .badge.approved,
 .badge.settled {
-  background: #e6f4ea;
-  color: #1e7b34;
+  background: rgba(52, 211, 153, 0.13);
+  color: var(--ok);
+  border-color: rgba(52, 211, 153, 0.3);
 }
 
 .badge.docs_pending,
 .badge.customer_confirmation_pending {
-  background: #fef4e6;
-  color: #b25e09;
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--warn);
+  border-color: rgba(251, 191, 36, 0.3);
 }
 
 .badge.manual_review,
 .badge.senior_review {
-  background: #eaf1fb;
-  color: #175cd3;
+  background: rgba(124, 156, 255, 0.13);
+  color: var(--accent);
+  border-color: rgba(124, 156, 255, 0.32);
 }
 
 .badge.reject_recommended,
 .badge.rejected,
 .badge.auto_closed {
-  background: #fef3f2;
-  color: #b42318;
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--bad);
+  border-color: rgba(248, 113, 113, 0.3);
 }
 
 /* ---------- detail ---------- */
@@ -268,13 +293,15 @@ textarea:focus {
   border: none;
   padding: 0;
   margin-bottom: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .back:hover {
   text-decoration: underline;
   background: transparent;
+  transform: none;
+  filter: none;
 }
 
 .detail-head {
@@ -303,8 +330,8 @@ textarea:focus {
 .head-right .payout {
   margin: 0.4rem 0 0;
   font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--green-dark);
+  font-weight: 800;
+  color: var(--ok);
 }
 
 .head-right .payout small {
@@ -324,6 +351,7 @@ textarea:focus {
 .desc {
   margin: 0;
   line-height: 1.5;
+  color: #c9d6ea;
 }
 
 .decl {
@@ -336,22 +364,22 @@ textarea:focus {
 }
 
 .decl li {
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
   padding: 0.18rem 0.55rem;
   border-radius: 999px;
-  background: #f1f3f5;
+  background: rgba(143, 163, 191, 0.12);
   color: var(--muted);
 }
 
 .decl li.ok {
-  background: #e6f4ea;
-  color: #1e7b34;
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--ok);
 }
 
 .decl li.bad {
-  background: #fef3f2;
-  color: #b42318;
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--bad);
 }
 
 .docs {
@@ -365,22 +393,22 @@ textarea:focus {
 
 .docs li {
   font-size: 0.78rem;
-  font-weight: 600;
-  padding: 0.2rem 0.6rem;
+  font-weight: 700;
+  padding: 0.22rem 0.6rem;
   border-radius: 8px;
   border: 1px solid var(--line);
 }
 
 .docs li.ok {
-  border-color: #b7e2c8;
-  background: #f0fbf7;
-  color: #1e7b34;
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.08);
+  color: var(--ok);
 }
 
 .docs li.bad {
-  border-color: #fda29b;
-  background: #fef3f2;
-  color: #b42318;
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.08);
+  color: var(--bad);
 }
 
 .mini {
@@ -400,13 +428,13 @@ textarea:focus {
 
 .mini td {
   padding: 0.3rem 0.4rem;
-  border-bottom: 1px solid #eef1f5;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .flags-line {
   margin: 0;
-  font-weight: 600;
-  color: #b25e09;
+  font-weight: 700;
+  color: var(--warn);
 }
 
 /* update form */
@@ -415,33 +443,34 @@ textarea:focus {
   display: block;
   margin: 0.6rem 0;
   font-size: 0.8rem;
-  font-weight: 600;
-  color: #3d4a57;
+  font-weight: 700;
+  color: var(--muted);
 }
 
 button {
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   padding: 0.55rem 1.1rem;
   border: none;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: #fff;
   cursor: pointer;
 }
 
 button:hover {
-  background: var(--accent-dark);
+  background: #3f5be0;
 }
 
 button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .update-ok {
-  color: #1e7b34;
-  background: #e6f4ea;
+  color: var(--ok);
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
   border-radius: 8px;
   padding: 0.5rem 0.7rem;
   font-size: 0.84rem;
@@ -457,7 +486,7 @@ button:disabled {
 
 .timeline li {
   padding: 0.55rem 0;
-  border-bottom: 1px solid #eef1f5;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .tl-meta {
@@ -472,7 +501,7 @@ button:disabled {
 .tl-note {
   margin: 0.25rem 0 0;
   font-size: 0.85rem;
-  color: #33424f;
+  color: #c9d6ea;
 }
 
 .muted {
@@ -480,16 +509,16 @@ button:disabled {
 }
 
 .error {
-  color: #b42318;
-  background: #fef3f2;
-  border: 1px solid #fda29b;
+  color: #ffb4b8;
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.35);
   border-radius: 8px;
   padding: 0.55rem 0.8rem;
 }
 
 .footer {
   text-align: center;
-  color: var(--muted);
+  color: #5c6f8e;
   font-size: 0.78rem;
   padding: 1.25rem;
 }
