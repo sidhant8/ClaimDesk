@@ -41,7 +41,7 @@ step passes. Commands assume repo root.
 - **Verify:** run-sla at `now=2026-12-12T18:00:00` on seed → hand-check each action against S1–S3; edge-time tests (71h59m vs 72h, day 14 vs 15, 48h01m); re-run at same `now` → no duplicate reminders.
 
 ## 8. README and demo
-- [ ] Root README: run all three processes from clean state, ports, reset + checker commands.
-- [ ] Fill kit templates `product-note.docx`, `decision-log.docx` (decisions: no login, checklist-only L1, rounding mode, SLA repeat behavior).
-- [ ] Demo script: file → ops → update → track → reset → 7/7.
+- [x] Root README: run all three processes from clean state, ports, reset + checker commands.
+- [x] Fill kit templates `product-note.docx`, `decision-log.docx` (decisions: no login, checklist-only L1, rounding mode, SLA repeat behavior).
+- [x] Demo script: file → ops → update → track → reset → 7/7.
 - **Verify:** clean clone (delete `.db`, fresh installs), follow README verbatim → three processes up, checker 7/7, demo flow reproducible.

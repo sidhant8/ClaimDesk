@@ -91,11 +91,12 @@ and CL-0117 is gone.
 ## Bonus: SLA job
 
 ```bash
+curl -X POST http://localhost:8000/api/admin/reset   # fresh seed (the checker above already ran the SLA job)
 curl -s -X POST http://localhost:8000/api/admin/run-sla \
   -H 'Content-Type: application/json' \
   -d '{"now":"2026-12-12T18:00:00"}'; echo
 ```
 
-Expected on the seed: exactly three actions — `CL-0111 REMINDER_SENT`,
+Expected on the fresh seed: exactly three actions — `CL-0111 REMINDER_SENT`,
 `CL-0113 AUTO_CLOSED`, `CL-0115 SLA_BREACH`. Re-run the same command:
 `{"actions":[]}` (idempotent). Reset again afterwards.
