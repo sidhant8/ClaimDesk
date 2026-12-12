@@ -52,6 +52,18 @@ export type ClaimDetail = {
   status_history?: StatusChange[]
   outbox: OutboxRow[]
   audit: AuditRow[]
+  photos?: ClaimPhoto[]
+}
+
+// Car photo attached to a claim (additive image feature).
+export type ClaimPhoto = {
+  id: number
+  claim_id: string
+  filename: string
+  mime: string
+  size_bytes: number
+  created_at: string
+  data_url: string
 }
 
 export type UpdateResult = {

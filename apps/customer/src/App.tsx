@@ -1,9 +1,46 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import type { ClaimResponse, ClaimType, EstimateLine, Garage, Policy } from './types'
+import type { ClaimPhoto, ClaimResponse, ClaimType, EstimateLine, Garage, Policy, PreviewResponse } from './types'
 import { NEXT_STEPS } from './copy'
 import Track from './Track'
 import './App.css'
+
+// Car photos per claim (product-owner approved additive feature).
+const MAX_PHOTOS = 3
+const MAX_PHOTO_EDGE = 900 // px — resized in-browser so uploads stay small
+
+// Staged photo before it has a claim to live on.
+type StagedPhoto = { filename: string; mime: string; data_base64: string; data_url: string }
+
+// Shrink + re-encode to JPEG in the browser: no backend image deps needed.
+function resizeImage(file: File): Promise<StagedPhoto> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('could not read that file'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('that file is not a readable image'))
+      img.onload = () => {
+        const scale = Math.min(1, MAX_PHOTO_EDGE / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(img.width * scale))
+        canvas.height = Math.max(1, Math.round(img.height * scale))
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return reject(new Error('canvas unavailable'))
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8)
+        resolve({
+          filename: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+          mime: 'image/jpeg',
+          data_base64: dataUrl.slice(dataUrl.indexOf(',') + 1),
+          data_url: dataUrl,
+        })
+      }
+      img.src = String(reader.result)
+    }
+    reader.readAsDataURL(file)
+  })
+}
 
 // Checklist per kit rule B1 — mirrors server/rules.py (backend is authoritative;
 // this only drives the Level 1 checklist UI).
@@ -85,10 +122,12 @@ function parseHash(): Route {
 
 function Confirmation({
   result,
+  photos,
   onAnother,
   onTrack,
 }: {
   result: ClaimResponse
+  photos: ClaimPhoto[]
   onAnother: () => void
   onTrack: (claimId: string) => void
 }) {
@@ -119,6 +158,17 @@ function Confirmation({
         <dt>Flags</dt>
         <dd>{result.flags.length ? result.flags.join(', ').replaceAll('_', ' ') : 'None'}</dd>
       </dl>
+
+      {photos.length > 0 && (
+        <div className="photo-strip">
+          <p className="photo-strip-label">📷 {photos.length === 1 ? 'Photo attached' : `${photos.length} photos attached`}</p>
+          <div className="photo-thumbs">
+            {photos.map((p) => (
+              <img key={p.id} src={p.data_url} alt={p.filename} />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="next-step">
         <h3>What happens next</h3>
@@ -157,6 +207,16 @@ export default function App() {
   const [lines, setLines] = useState<EstimateLine[]>([{ item: '', part_type: 'plastic', amount_inr: 0 }])
   const [route, setRoute] = useState<Route>(parseHash)
 
+  // Smart check: live preview of the official engine on the current draft.
+  const [preview, setPreview] = useState<PreviewResponse | null>(null)
+  const [previewBusy, setPreviewBusy] = useState(false)
+
+  // Car photos: staged in the form, uploaded once the claim exists.
+  const [photos, setPhotos] = useState<StagedPhoto[]>([])
+  const [uploadedPhotos, setUploadedPhotos] = useState<ClaimPhoto[]>([])
+  const [photoError, setPhotoError] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     api<{ status: string }>('/health')
       .then((h) => setHealth(h.status === 'ok' ? 'ok' : 'down'))
@@ -189,6 +249,89 @@ export default function App() {
   )
 
   const grossTotal = lines.reduce((sum, l) => sum + (Number(l.amount_inr) || 0), 0)
+
+  // Live smart check: debounce, then run the draft through the real rules
+  // engine via POST /api/claims/preview (read-only — nothing is filed).
+  useEffect(() => {
+    if (result) return
+    if (!policyNo) {
+      setPreview(null)
+      return
+    }
+    setPreviewBusy(true)
+    const t = setTimeout(async () => {
+      try {
+        const res = await api<PreviewResponse>('/api/claims/preview', {
+          method: 'POST',
+          body: JSON.stringify({
+            policy_no: policyNo,
+            claim_type: claimType,
+            incident_date: incidentDate || undefined,
+            reported_at: reportedAt ? (reportedAt.length === 16 ? `${reportedAt}:00` : reportedAt) : undefined,
+            garage_id: garageId || undefined,
+            description,
+            declarations: { driver_had_valid_licence: validLicence, alcohol_involved: alcohol, commercial_use: commercial, cause },
+            documents_submitted: REQUIRED_DOCS[claimType].filter((d) => docs.has(d)),
+            estimate: lines.map((l) => ({ ...l, amount_inr: Number(l.amount_inr) || 0 })),
+          }),
+        })
+        setPreview(res)
+      } catch {
+        setPreview(null) // the form still works if the preview hiccups
+      } finally {
+        setPreviewBusy(false)
+      }
+    }, 400)
+    return () => clearTimeout(t)
+  }, [result, policyNo, claimType, incidentDate, reportedAt, garageId, description, validLicence, alcohol, commercial, cause, docs, lines])
+
+  async function addPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    setPhotoError('')
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = '' // allow re-picking the same file
+    const room = MAX_PHOTOS - photos.length
+    if (room <= 0) {
+      setPhotoError(`Up to ${MAX_PHOTOS} photos per claim.`)
+      return
+    }
+    for (const file of files.slice(0, room)) {
+      if (!file.type.startsWith('image/')) {
+        setPhotoError('Only image files (JPG, PNG, HEIC exports…).')
+        continue
+      }
+      try {
+        const staged = await resizeImage(file)
+        setPhotos((prev) => (prev.length >= MAX_PHOTOS ? prev : [...prev, staged]))
+      } catch (err) {
+        setPhotoError(err instanceof Error ? err.message : String(err))
+      }
+    }
+    if (files.length > room) setPhotoError(`Only the first ${room} photo${room === 1 ? '' : 's'} added — max ${MAX_PHOTOS}.`)
+  }
+
+  function removePhoto(i: number) {
+    setPhotos((prev) => prev.filter((_, idx) => idx !== i))
+    setPhotoError('')
+  }
+
+  // Attach staged photos to the freshly filed claim. A failed upload never
+  // blocks the claim itself — the customer can always send photos later.
+  async function uploadPhotos(claimId: string): Promise<ClaimPhoto[]> {
+    const uploaded: ClaimPhoto[] = []
+    for (const p of photos) {
+      try {
+        uploaded.push(
+          await api<ClaimPhoto>(`/api/claims/${encodeURIComponent(claimId)}/images`, {
+            method: 'POST',
+            body: JSON.stringify({ filename: p.filename, mime: p.mime, data_base64: p.data_base64 }),
+          }),
+        )
+      } catch {
+        /* keep the confirmation clean; ops can request photos via docs flow */
+      }
+    }
+    return uploaded
+  }
 
   function changeClaimType(type: ClaimType) {
     setClaimType(type)
@@ -230,6 +373,9 @@ export default function App() {
         estimate: lines.map((l) => ({ ...l, amount_inr: Number(l.amount_inr) || 0 })),
       }
       const res = await api<ClaimResponse>('/api/claims', { method: 'POST', body: JSON.stringify(payload) })
+      const uploaded = photos.length ? await uploadPhotos(res.claim_id) : []
+      setUploadedPhotos(uploaded)
+      setPhotos([])
       setResult(res)
       window.scrollTo({ top: 0 })
     } catch (err) {
@@ -251,8 +397,10 @@ export default function App() {
         <main className="page">
           <Confirmation
             result={result}
+            photos={uploadedPhotos}
             onAnother={() => {
               setResult(null)
+              setUploadedPhotos([])
               window.location.hash = '#/'
             }}
             onTrack={(claimId) => {
@@ -312,7 +460,7 @@ export default function App() {
             </a>
             <ul className="trust-row">
               <li>⚡ 2-minute filing</li>
-              <li>📄 No uploads needed yet</li>
+              <li>📸 Snap damage photos</li>
               <li>🔍 Live status tracking</li>
               <li>🤝 Real humans when it matters</li>
             </ul>
@@ -331,9 +479,9 @@ export default function App() {
             <small>About 2 minutes, no jargon</small>
           </li>
           <li>
-            <span className="step-tile t2">📄</span>
-            <strong>Tick the document checklist</strong>
-            <small>Photos and scans can wait</small>
+            <span className="step-tile t2">📸</span>
+            <strong>Add photos &amp; tick the checklist</strong>
+            <small>Damage pics help the adjuster say yes</small>
           </li>
           <li>
             <span className="step-tile t3">💸</span>
@@ -472,6 +620,33 @@ export default function App() {
 
           <fieldset>
             <legend>
+              <span className="legend-icon li-photo">📸</span>Car photos <span className="legend-optional">(optional)</span>
+            </legend>
+            <p className="fieldset-hint">
+              Snap the damage — up to {MAX_PHOTOS} photos travel with the claim straight to the adjuster.
+            </p>
+            <div className="photo-thumbs">
+              {photos.map((p, i) => (
+                <figure className="photo-thumb" key={i}>
+                  <img src={p.data_url} alt={p.filename} />
+                  <button type="button" className="photo-x" onClick={() => removePhoto(i)} aria-label={`Remove ${p.filename}`}>
+                    ✕
+                  </button>
+                </figure>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <button type="button" className="photo-add" onClick={() => fileInputRef.current?.click()}>
+                  <span aria-hidden="true">📷</span>
+                  Add photo
+                </button>
+              )}
+            </div>
+            <input ref={fileInputRef} type="file" accept="image/*" multiple hidden onChange={addPhoto} />
+            {photoError && <p className="photo-error">{photoError}</p>}
+          </fieldset>
+
+          <fieldset>
+            <legend>
               <span className="legend-icon li-est">🧾</span>Repair estimate
             </legend>
             <p className="fieldset-hint">Ballpark is fine — the garage's final quote is what counts.</p>
@@ -516,6 +691,39 @@ export default function App() {
               </p>
             </div>
           </fieldset>
+
+          {policyNo && (
+            <section className="smart-check" aria-live="polite">
+              <header className="smart-head">
+                <h3>
+                  <span className="legend-icon li-spark">✨</span>Smart check
+                </h3>
+                {preview?.evaluation && (
+                  <div className="smart-verdict">
+                    <span className={`badge ${preview.evaluation.status.toLowerCase()}`}>
+                      {preview.evaluation.status.replaceAll('_', ' ')}
+                    </span>
+                    <span className="smart-payout">
+                      ₹{preview.evaluation.estimated_payable_inr.toLocaleString('en-IN')} projected
+                    </span>
+                  </div>
+                )}
+              </header>
+              <p className="fieldset-hint">
+                Live guidance from the same rules engine that will assess your claim{previewBusy ? ' — refreshing…' : '.'}
+              </p>
+              <ul className="rec-list">
+                {(preview?.recommendations ?? []).map((r, i) => (
+                  <li key={i} className={`rec ${r.level}`}>
+                    <span className="rec-icon" aria-hidden="true">
+                      {r.level === 'danger' ? '⛔' : r.level === 'warn' ? '⚠️' : r.level === 'ok' ? '✅' : '💡'}
+                    </span>
+                    <span>{r.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <button type="submit" className="submit" disabled={submitting}>
             {submitting ? 'Sending…' : 'File my claim — takes ~2 minutes'}

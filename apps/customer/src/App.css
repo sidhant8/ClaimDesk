@@ -400,6 +400,21 @@ legend {
   background: linear-gradient(135deg, #ffe9e2, #ffd4c7);
 }
 
+.li-photo {
+  background: linear-gradient(135deg, #e0f0ff, #c2e0ff);
+}
+
+.li-spark {
+  background: linear-gradient(135deg, #fff3c4, #ffe08a);
+  font-size: 0.9rem;
+}
+
+.legend-optional {
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .fieldset-hint {
   margin: 0 0 0.6rem;
   color: var(--muted);
@@ -571,6 +586,188 @@ label.check input {
 .estimate-total strong {
   color: var(--green-dark);
   font-size: 1.1rem;
+}
+
+/* ---------- car photos ---------- */
+
+.photo-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.photo-thumb {
+  position: relative;
+  margin: 0;
+  width: 104px;
+  height: 78px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 6px 14px rgba(15, 42, 34, 0.18);
+  border: 2px solid #fff;
+}
+
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 42, 34, 0.75);
+  color: #fff;
+  box-shadow: none;
+}
+
+.photo-add {
+  width: 104px;
+  height: 78px;
+  border: 2px dashed #9ccfbc;
+  border-radius: 12px;
+  background: #f2faf6;
+  color: var(--green-dark);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  cursor: pointer;
+}
+
+.photo-add span {
+  font-size: 1.3rem;
+}
+
+.photo-add:hover {
+  background: #e4f6ee;
+  border-color: var(--green);
+}
+
+.photo-error {
+  margin: 0.5rem 0 0;
+  color: #b42318;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.photo-strip {
+  margin: 0 auto 1.2rem;
+  max-width: 460px;
+}
+
+.photo-strip-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--green-dark);
+}
+
+.photo-strip .photo-thumbs {
+  justify-content: center;
+}
+
+.photo-strip .photo-thumb {
+  width: 84px;
+  height: 64px;
+}
+
+/* ---------- smart check ---------- */
+
+.smart-check {
+  margin-top: 1.5rem;
+  border: 2px solid #d9ecff;
+  background: linear-gradient(150deg, #f4f9ff, #eaf3ff);
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+}
+
+.smart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.smart-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.smart-verdict {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.smart-payout {
+  font-weight: 800;
+  color: var(--green-dark);
+  font-size: 0.95rem;
+}
+
+.rec-list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.rec {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.rec-icon {
+  flex-shrink: 0;
+}
+
+.rec.danger {
+  background: #fef0ef;
+  border: 1px solid #f6c6c2;
+  color: #8f1d16;
+}
+
+.rec.warn {
+  background: #fff7e8;
+  border: 1px solid #f4ddb0;
+  color: #6d4b04;
+}
+
+.rec.info {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #dbe7f5;
+  color: #274a68;
+}
+
+.rec.ok {
+  background: #eafaf1;
+  border: 1px solid #bfe8d2;
+  color: #0c5c3d;
 }
 
 /* buttons */

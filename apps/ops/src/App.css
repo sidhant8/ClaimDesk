@@ -437,6 +437,45 @@ select option {
   color: var(--warn);
 }
 
+/* ---------- claim photos ---------- */
+
+.photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.photo-cell {
+  width: 132px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel-2);
+  text-decoration: none;
+}
+
+.photo-cell img {
+  width: 100%;
+  height: 92px;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-cell span {
+  display: block;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.68rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.photo-cell:hover img {
+  filter: brightness(1.1);
+}
+
 /* update form */
 
 .update-form label {

@@ -259,6 +259,29 @@ function Detail({
               <p className="flags-line">{evaluation.flags.join(', ').replaceAll('_', ' ')}</p>
             </>
           ) : null}
+
+          <h3>
+            Car photos{' '}
+            {detail.photos?.length ? (
+              <span className="muted">({detail.photos.length})</span>
+            ) : (
+              ''
+            )}
+          </h3>
+          {detail.photos?.length ? (
+            <div className="photo-grid">
+              {detail.photos.map((p) => (
+                <a key={p.id} className="photo-cell" href={p.data_url} target="_blank" rel="noreferrer" title={`${p.filename} · ${p.created_at}`}>
+                  <img src={p.data_url} alt={p.filename} />
+                  <span>
+                    {p.filename} · {Math.round(p.size_bytes / 1024)} KB
+                  </span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">No photos attached.</p>
+          )}
         </section>
 
         <section className="card">

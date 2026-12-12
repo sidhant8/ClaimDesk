@@ -13,6 +13,8 @@ Judge contract (Part C of the kit — field names are frozen):
 App-only additions: GET /health, GET /api/claims, GET /api/claims/{id},
 GET /api/policies, GET /api/garages.
 """
+import base64
+import binascii
 import json
 from contextlib import asynccontextmanager
 
@@ -21,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import db
+import recommend
 import rules
 
 
@@ -95,7 +98,109 @@ def file_claim(claim: dict) -> dict:
         conn.close()
 
 
-# --- app-only read endpoints (additive; used by the two UIs) ----------------
+# --- app-only additive endpoints (used by the two UIs) ----------------------
+# NOTE: /api/claims/preview must be declared BEFORE /api/claims/{claim_id}
+# or the path parameter swallows the literal route.
+
+
+class ClaimPreview(BaseModel):
+    """Draft filing form state — every field optional so the preview works
+    on a half-filled form."""
+
+    policy_no: str | None = None
+    claim_type: str | None = None
+    incident_date: str | None = None
+    reported_at: str | None = None
+    garage_id: str | None = None
+    description: str = ""
+    declarations: dict = {}
+    documents_submitted: list[str] = []
+    estimate: list[dict] = []
+
+
+@app.post("/api/claims/preview")
+def preview_claim(preview: ClaimPreview) -> dict:
+    """App-only (additive): run the EXACT filing rules (rules.evaluate) on the
+    current draft and return the projected evaluation plus per-field
+    recommendations (server/recommend.py). Purely read-only — nothing persists,
+    claim sequences do not advance."""
+    form = preview.model_dump()
+    conn = db.connect()
+    try:
+        policy = db.get_policy(conn, form["policy_no"]) if form["policy_no"] else None
+        garage = db.get_garage(conn, form["garage_id"])
+        garages = db.list_garages(conn)
+        existing = db.claims_for_policy(conn, form["policy_no"]) if policy and form["policy_no"] else []
+
+        evaluation = None
+        if policy:
+            # Fill gaps so the engine can run on a partial form; dates that
+            # don't parse leave evaluation None and recommend() flags the field.
+            draft = {
+                **form,
+                "claim_id": "PREVIEW",
+                "claim_type": form["claim_type"] or "accident",
+                "incident_date": form["incident_date"] or policy["start_date"],
+                "reported_at": form["reported_at"] or f"{policy['start_date']}T12:00:00",
+            }
+            try:
+                evaluation = rules.evaluate(draft, policy, garage, existing)
+            except ValueError:
+                evaluation = None
+
+        return {
+            "policy_found": policy is not None,
+            "evaluation": evaluation,
+            "recommendations": recommend.build(form, policy, garage, garages, evaluation, existing),
+        }
+    finally:
+        conn.close()
+
+
+class ImageUpload(BaseModel):
+    """Body for the car-photo upload endpoint (base64; no extra deps needed)."""
+
+    filename: str = "photo.jpg"
+    mime: str = "image/jpeg"
+    data_base64: str
+
+
+@app.post("/api/claims/{claim_id}/images")
+def upload_image(claim_id: str, image: ImageUpload) -> dict:
+    """App-only (additive): attach a car photo to a claim. Accepts base64
+    (the customer app resizes in-browser, so payloads stay small)."""
+    mime = image.mime.strip().lower()
+    if not mime.startswith("image/"):
+        raise HTTPException(status_code=400, detail="mime must be an image/* type")
+    try:
+        raw = base64.b64decode(image.data_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="data_base64 is not valid base64")
+    if len(raw) > db.MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=400, detail="image too large (max 6 MB after decoding)")
+
+    conn = db.connect()
+    try:
+        try:
+            return db.add_image(conn, claim_id, image.filename, mime, len(raw), image.data_base64)
+        except LookupError:
+            raise HTTPException(status_code=404, detail=f"unknown claim_id: {claim_id}")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+    finally:
+        conn.close()
+
+
+@app.get("/api/claims/{claim_id}/images")
+def list_images(claim_id: str) -> dict:
+    """App-only (additive): the photos attached to a claim."""
+    conn = db.connect()
+    try:
+        if not conn.execute("SELECT 1 FROM claims WHERE claim_id=?", (claim_id,)).fetchone():
+            raise HTTPException(status_code=404, detail=f"unknown claim_id: {claim_id}")
+        return {"images": db.list_images(conn, claim_id)}
+    finally:
+        conn.close()
 
 
 @app.get("/api/claims")

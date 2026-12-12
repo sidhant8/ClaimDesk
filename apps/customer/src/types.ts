@@ -43,7 +43,38 @@ export type ClaimDetail = {
   status_history?: { from: string; to: string; at: string; actor: string; note: string }[]
   outbox: { template: string; payload: string | null; created_at: string }[]
   audit: { actor: string; action: string; note: string | null; created_at: string }[]
+  photos?: ClaimPhoto[]
   policy?: PolicySummary
+}
+
+// Car photo attached to a claim (additive image feature).
+export type ClaimPhoto = {
+  id: number
+  claim_id: string
+  filename: string
+  mime: string
+  size_bytes: number
+  created_at: string
+  data_url: string
+}
+
+// POST /api/claims/preview — live smart-check for the filing form.
+export type Recommendation = {
+  field: string
+  level: 'danger' | 'warn' | 'info' | 'ok'
+  message: string
+}
+
+export type PreviewResponse = {
+  policy_found: boolean
+  evaluation: {
+    status: string
+    flags: string[]
+    estimated_payable_inr: number
+    missing_documents: string[]
+    notifications: string[]
+  } | null
+  recommendations: Recommendation[]
 }
 
 export type ClaimType = 'accident' | 'theft' | 'flood' | 'glass'

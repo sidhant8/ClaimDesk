@@ -76,8 +76,13 @@ Judge contract (frozen field names, naive IST timestamps, no timezone suffix):
 Additive endpoints the UIs use:
 
 - `GET /health`
-- `GET /api/claims` (queue) · `GET /api/claims/{id}` (detail + timelines + outbox)
+- `GET /api/claims` (queue) · `GET /api/claims/{id}` (detail + timelines + outbox + photos)
 - `POST /api/claims/{id}/updates` — `{new_status, note, actor}`; audited
+- `POST /api/claims/{id}/images` — base64 car photo (max 3 per claim) ·
+  `GET /api/claims/{id}/images`
+- `POST /api/claims/preview` — dry-run of the filing engine for the form's
+  live smart check (returns the projected evaluation + per-field
+  recommendations; persists nothing)
 - `GET /api/policies` · `GET /api/garages`
 
 ## Layout

@@ -73,6 +73,15 @@ CREATE TABLE IF NOT EXISTS notifications (
   payload    TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS claim_images (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  claim_id   TEXT NOT NULL,
+  filename   TEXT NOT NULL,
+  mime       TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  data       TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   claim_id   TEXT NOT NULL,
@@ -172,6 +181,7 @@ def reset_db() -> None:
     try:
         conn.executescript(
             """
+            DROP TABLE IF EXISTS claim_images;
             DROP TABLE IF EXISTS notifications;
             DROP TABLE IF EXISTS audit_log;
             DROP TABLE IF EXISTS claims;
@@ -377,6 +387,62 @@ def list_claims(conn: sqlite3.Connection) -> list[dict]:
     return out
 
 
+# --- claim photos (additive feature; judge contract untouched) ---------------
+
+MAX_IMAGES_PER_CLAIM = 3
+MAX_IMAGE_BYTES = 6_000_000  # decoded size cap (uploads are resized client-side)
+
+
+def add_image(
+    conn: sqlite3.Connection, claim_id: str, filename: str, mime: str, size_bytes: int, data_b64: str
+) -> dict:
+    """Store one car photo for a claim. Raises LookupError if the claim is
+    unknown and ValueError if the per-claim cap is reached."""
+    if not conn.execute("SELECT 1 FROM claims WHERE claim_id=?", (claim_id,)).fetchone():
+        raise LookupError(f"unknown claim_id: {claim_id}")
+    count = conn.execute("SELECT COUNT(*) FROM claim_images WHERE claim_id=?", (claim_id,)).fetchone()[0]
+    if count >= MAX_IMAGES_PER_CLAIM:
+        raise ValueError(f"photo limit reached ({MAX_IMAGES_PER_CLAIM} per claim)")
+    created = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")  # naive IST, no suffix
+    cur = conn.execute(
+        "INSERT INTO claim_images (claim_id, filename, mime, size_bytes, data, created_at) VALUES (?,?,?,?,?,?)",
+        (claim_id, filename, mime, size_bytes, data_b64, created),
+    )
+    conn.commit()
+    return {
+        "id": cur.lastrowid,
+        "claim_id": claim_id,
+        "filename": filename,
+        "mime": mime,
+        "size_bytes": size_bytes,
+        "created_at": created,
+        "data_url": f"data:{mime};base64,{data_b64}",
+    }
+
+
+def list_images(conn: sqlite3.Connection, claim_id: str) -> list[dict]:
+    """All photos for a claim, oldest first, with inline data URLs so the UIs
+    can render them without a second request."""
+    out = []
+    for r in conn.execute(
+        "SELECT id, claim_id, filename, mime, size_bytes, data, created_at "
+        "FROM claim_images WHERE claim_id=? ORDER BY id",
+        (claim_id,),
+    ):
+        out.append(
+            {
+                "id": r["id"],
+                "claim_id": r["claim_id"],
+                "filename": r["filename"],
+                "mime": r["mime"],
+                "size_bytes": r["size_bytes"],
+                "created_at": r["created_at"],
+                "data_url": f"data:{r['mime']};base64,{r['data']}",
+            }
+        )
+    return out
+
+
 def get_claim(conn: sqlite3.Connection, claim_id: str) -> dict | None:
     """Full claim (data JSON) plus outbox, audit trail, and a policy summary
     for detail/tracking views."""
@@ -406,6 +472,7 @@ def get_claim(conn: sqlite3.Connection, claim_id: str) -> dict | None:
             (claim_id,),
         )
     ]
+    d["photos"] = list_images(conn, claim_id)
     return d
 
 
