@@ -282,11 +282,20 @@ def list_claims(conn: sqlite3.Connection) -> list[dict]:
 
 
 def get_claim(conn: sqlite3.Connection, claim_id: str) -> dict | None:
-    """Full claim (data JSON) plus outbox and audit trail for detail views."""
+    """Full claim (data JSON) plus outbox, audit trail, and a policy summary
+    for detail/tracking views."""
     row = conn.execute("SELECT data FROM claims WHERE claim_id=?", (claim_id,)).fetchone()
     if not row:
         return None
     d = json.loads(row["data"])
+    prow = conn.execute("SELECT data FROM policies WHERE policy_no=?", (d["policy_no"],)).fetchone()
+    if prow:
+        p = json.loads(prow["data"])
+        d["policy"] = {
+            "holder_first_name": p["holder_first_name"],
+            "city": p["city"],
+            "vehicle": p["vehicle"],
+        }
     d["outbox"] = [
         dict(r)
         for r in conn.execute(

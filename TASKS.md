@@ -28,7 +28,7 @@ step passes. Commands assume repo root.
 - **Verify:** after reset ops lists 13 claims; update one → audit row +1 with correct actor/note/timestamp; note visible in detail timeline.
 
 ## 5. Customer tracking
-- [ ] Track page on :3000: lookup by claim_id; shows status, next action, payout, timeline (audit + notifications).
+- [x] Track page on :3000: lookup by claim_id; shows status, next action, payout, timeline (audit + notifications).
 - **Verify:** ops update on :3001 → visible on :3000 track view (cross-visibility ②); unknown id → not-found state; seed `CL-0101` renders as SETTLED.
 
 ## 6. Level 2 rules and judge API

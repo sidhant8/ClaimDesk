@@ -556,6 +556,189 @@ button:disabled {
   line-height: 1.5;
 }
 
+/* ---------- top nav ---------- */
+
+.topnav {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+  margin-right: 1rem;
+}
+
+.topnav a {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+}
+
+.topnav a:hover {
+  color: var(--ink);
+  background: #eef1f5;
+}
+
+.topnav a.active {
+  color: var(--accent);
+  background: #eef4ff;
+}
+
+/* ---------- tracking ---------- */
+
+.page-narrow {
+  max-width: 640px;
+}
+
+.track-form label {
+  margin-bottom: 0;
+}
+
+.track-row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.track-row input {
+  flex: 1;
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.track-row button {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.track-form .fieldset-hint {
+  margin: 0.55rem 0 0;
+}
+
+.notfound {
+  text-align: center;
+  padding: 1.6rem 1.5rem;
+}
+
+.notfound h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.2rem;
+}
+
+.notfound p {
+  margin: 0 auto;
+  max-width: 400px;
+  color: var(--muted);
+}
+
+.track-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.track-head h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.35rem;
+  letter-spacing: -0.01em;
+}
+
+.track-head .sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  max-width: 380px;
+}
+
+.track-result .payout-banner {
+  max-width: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.track-result .payout-banner strong {
+  font-size: 1.6rem;
+}
+
+.docs-needed {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.docs-needed li {
+  border: 1.5px dashed #f2b36d;
+  background: #fff7ec;
+  color: #b25e09;
+  font-weight: 600;
+  font-size: 0.82rem;
+  border-radius: 8px;
+  padding: 0.3rem 0.7rem;
+}
+
+.track-actions {
+  margin-top: 0.9rem;
+  display: flex;
+  gap: 0.6rem;
+}
+
+.track-actions .ghost {
+  margin-top: 0;
+}
+
+.journey {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.journey li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.journey li:last-child {
+  border-bottom: none;
+}
+
+.j-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.j-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.j-detail {
+  margin: 0.1rem 0 0;
+  color: #33424f;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.j-at {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* misc */
 
 .row {

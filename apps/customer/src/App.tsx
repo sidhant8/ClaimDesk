@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import type { ClaimResponse, ClaimType, EstimateLine, Garage, Policy } from './types'
+import { NEXT_STEPS } from './copy'
+import Track from './Track'
 import './App.css'
 
 // Checklist per kit rule B1 — mirrors server/rules.py (backend is authoritative;
@@ -20,15 +22,6 @@ const PART_TYPES = ['plastic', 'rubber', 'fibreglass', 'glass', 'paint', 'labour
 // Declaration causes — M-6 exclusions need mechanical/wear-and-tear to be selectable.
 const CAUSES = ['collision', 'fire', 'theft', 'flood', 'glass', 'mechanical_breakdown', 'wear_and_tear', 'other']
 
-// Friendly next step shown on the confirmation screen, per outcome status.
-const NEXT_STEPS: Record<string, string> = {
-  FAST_TRACK_APPROVED: 'Great news — your claim qualified for fast track. The garage can get started right away, and the payout is already estimated.',
-  DOCS_PENDING: 'Just tick off the missing documents shown above — the moment they are in, we move your claim forward automatically.',
-  MANUAL_REVIEW: 'A claims expert is already reviewing your claim. Every update will show up here — no phone calls needed.',
-  SENIOR_REVIEW: 'Your claim is with our senior team for a careful look. We will keep you posted at every step.',
-  CUSTOMER_CONFIRMATION_PENDING: 'Quick heads-up: claiming might not be worth it for you this time (no-claim bonus). Take a look at the numbers and decide.',
-}
-
 function nowLocalMinutes(): string {
   // datetime-local value, second precision added on submit.
   const d = new Date()
@@ -36,7 +29,24 @@ function nowLocalMinutes(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function Confirmation({ result, onAnother }: { result: ClaimResponse; onAnother: () => void }) {
+// Claim-type routes for simple hash navigation (shareable, testable, no router dep).
+type Route = { view: 'home' | 'track'; id: string }
+
+function parseHash(): Route {
+  const h = window.location.hash.replace(/^#\/?/, '')
+  const m = h.match(/^track(?:\/(.+))?$/)
+  return m ? { view: 'track', id: m[1] ? decodeURIComponent(m[1]) : '' } : { view: 'home', id: '' }
+}
+
+function Confirmation({
+  result,
+  onAnother,
+  onTrack,
+}: {
+  result: ClaimResponse
+  onAnother: () => void
+  onTrack: (claimId: string) => void
+}) {
   const nextStep = NEXT_STEPS[result.status] ?? 'We are on it — every update will appear here automatically.'
   return (
     <section className="confirm-card">
@@ -70,7 +80,10 @@ function Confirmation({ result, onAnother }: { result: ClaimResponse; onAnother:
         <p>{nextStep}</p>
       </div>
 
-      <button type="button" onClick={onAnother}>
+      <button type="button" onClick={() => onTrack(result.claim_id)}>
+        Track this claim →
+      </button>
+      <button type="button" className="ghost" onClick={onAnother}>
         File another claim
       </button>
     </section>
@@ -97,6 +110,7 @@ export default function App() {
   const [cause, setCause] = useState('collision')
   const [docs, setDocs] = useState<Set<string>>(new Set(REQUIRED_DOCS.accident))
   const [lines, setLines] = useState<EstimateLine[]>([{ item: '', part_type: 'plastic', amount_inr: 0 }])
+  const [route, setRoute] = useState<Route>(parseHash)
 
   useEffect(() => {
     api<{ status: string }>('/health')
@@ -105,6 +119,29 @@ export default function App() {
     api<{ policies: Policy[] }>('/api/policies').then((r) => setPolicies(r.policies)).catch((e) => setError(String(e)))
     api<{ garages: Garage[] }>('/api/garages').then((r) => setGarages(r.garages)).catch((e) => setError(String(e)))
   }, [])
+
+  useEffect(() => {
+    const onHash = () => setRoute(parseHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const nav = (
+    <nav className="topnav">
+      <a href="#/" className={route.view === 'home' ? 'active' : ''}>
+        File a claim
+      </a>
+      <a href="#/track" className={route.view === 'track' ? 'active' : ''}>
+        Track a claim
+      </a>
+    </nav>
+  )
+
+  const statusDot = (
+    <span className={`api-dot ${health}`}>
+      {health === 'ok' ? 'connected' : health === 'checking' ? 'checking…' : 'offline'}
+    </span>
+  )
 
   const grossTotal = lines.reduce((sum, l) => sum + (Number(l.amount_inr) || 0), 0)
 
@@ -164,12 +201,38 @@ export default function App() {
           <span className="logo">
             🛡️ Claim<strong>Desk</strong>
           </span>
-          <span className={`api-dot ${health}`}>
-            {health === 'ok' ? 'connected' : health === 'checking' ? 'checking…' : 'offline'}
-          </span>
+          {statusDot}
         </header>
         <main className="page">
-          <Confirmation result={result} onAnother={() => setResult(null)} />
+          <Confirmation
+            result={result}
+            onAnother={() => {
+              setResult(null)
+              window.location.hash = '#/'
+            }}
+            onTrack={(claimId) => {
+              setResult(null)
+              window.location.hash = `#/track/${encodeURIComponent(claimId)}`
+            }}
+          />
+        </main>
+        <footer className="footer">ClaimDesk · ACKO Buildathon demo · synthetic data, not a real insurer</footer>
+      </div>
+    )
+  }
+
+  if (route.view === 'track') {
+    return (
+      <div className="shell">
+        <header className="topbar">
+          <span className="logo">
+            🛡️ Claim<strong>Desk</strong>
+          </span>
+          {nav}
+          {statusDot}
+        </header>
+        <main className="page page-narrow">
+          <Track key={route.id} initialId={route.id} />
         </main>
         <footer className="footer">ClaimDesk · ACKO Buildathon demo · synthetic data, not a real insurer</footer>
       </div>
@@ -182,9 +245,8 @@ export default function App() {
         <span className="logo">
           🛡️ Claim<strong>Desk</strong>
         </span>
-        <span className={`api-dot ${health}`}>
-          {health === 'ok' ? 'connected' : health === 'checking' ? 'checking…' : 'offline'}
-        </span>
+        {nav}
+        {statusDot}
       </header>
 
       <section className="hero">

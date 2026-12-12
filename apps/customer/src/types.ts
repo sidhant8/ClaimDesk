@@ -15,6 +15,37 @@ export type Policy = {
 
 export type Garage = { garage_id: string; name: string; city: string; network: boolean }
 
+export type PolicySummary = {
+  holder_first_name: string
+  city: string
+  vehicle: { make_model: string; reg_no: string; first_registration_date: string }
+}
+
+// GET /api/claims/{id} — what the tracking page renders (customer-visible fields).
+export type ClaimDetail = {
+  claim_id: string
+  policy_no: string
+  claim_type: string
+  incident_date: string
+  reported_at: string
+  garage_id?: string | null
+  description?: string
+  status: string
+  status_updated_at?: string | null
+  approved_amount_inr?: number | null
+  evaluation?: {
+    status: string
+    flags: string[]
+    estimated_payable_inr: number
+    missing_documents: string[]
+    notifications: string[]
+  }
+  status_history?: { from: string; to: string; at: string; actor: string; note: string }[]
+  outbox: { template: string; payload: string | null; created_at: string }[]
+  audit: { actor: string; action: string; note: string | null; created_at: string }[]
+  policy?: PolicySummary
+}
+
 export type ClaimType = 'accident' | 'theft' | 'flood' | 'glass'
 
 export type EstimateLine = { item: string; part_type: string; amount_inr: number }
