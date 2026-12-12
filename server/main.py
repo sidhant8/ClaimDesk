@@ -1,19 +1,26 @@
 """ClaimDesk backend — FastAPI app (port 8000).
 
-Task 1: health + CORS. Task 2: SQLite persistence (server/db.py) and the
-POST /api/admin/reset judge endpoint.
+Task 1: health + CORS. Task 2: SQLite persistence (server/db.py) and
+POST /api/admin/reset. Task 3: POST /api/claims (customer filing via the judge
+contract endpoint) + read endpoints for the UIs.
 
 Judge contract (Part C of the kit — field names are frozen):
   POST /api/admin/reset   -> {"ok": true}
-  POST /api/claims        -> (Task 3/6)
+  POST /api/claims        -> {claim_id, status, flags, estimated_payable_inr,
+                              missing_documents, notifications}
   POST /api/admin/run-sla -> (Task 7)
+
+App-only additions: GET /health, GET /api/claims, GET /api/claims/{id},
+GET /api/policies, GET /api/garages.
 """
+import json
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 import db
+import rules
 
 
 @asynccontextmanager
@@ -23,7 +30,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="ClaimDesk API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="ClaimDesk API", version="0.3.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -42,8 +49,91 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+# --- judge contract (Part C) -----------------------------------------------
+
+
 @app.post("/api/admin/reset")
 def admin_reset() -> dict:
     """Judge contract (Part C): restore the database to exactly the seed data."""
     db.reset_db()
     return {"ok": True}
+
+
+@app.post("/api/claims")
+def file_claim(claim: dict) -> dict:
+    """Judge contract (Part C). Body: one claim object in the shape of
+    practice_claims.json. Evaluates the claim (interim rules; official engine
+    lands in Task 6), persists it, and returns exactly the contract fields."""
+    for field in ("policy_no", "claim_type", "incident_date", "reported_at", "declarations"):
+        if not claim.get(field):
+            raise HTTPException(status_code=400, detail=f"missing field: {field}")
+
+    conn = db.connect()
+    try:
+        policy = db.get_policy(conn, claim["policy_no"])
+        if policy is None:
+            raise HTTPException(status_code=400, detail=f"unknown policy_no: {claim['policy_no']}")
+        if conn.execute("SELECT 1 FROM claims WHERE claim_id=?", (claim.get("claim_id"),)).fetchone():
+            raise HTTPException(status_code=409, detail=f"claim_id already exists: {claim['claim_id']}")
+
+        garage = db.get_garage(conn, claim.get("garage_id"))
+        evaluation = rules.evaluate(claim, policy, garage)
+        claim = {**claim, "claim_id": claim.get("claim_id") or db.next_claim_id(conn)}
+        db.create_claim(conn, claim, evaluation)
+        conn.commit()
+        return {
+            "claim_id": claim["claim_id"],
+            "status": evaluation["status"],
+            "flags": evaluation["flags"],
+            "estimated_payable_inr": evaluation["estimated_payable_inr"],
+            "missing_documents": evaluation["missing_documents"],
+            "notifications": evaluation["notifications"],
+        }
+    finally:
+        conn.close()
+
+
+# --- app-only read endpoints (additive; used by the two UIs) ----------------
+
+
+@app.get("/api/claims")
+def list_claims() -> dict:
+    conn = db.connect()
+    try:
+        return {"claims": db.list_claims(conn)}
+    finally:
+        conn.close()
+
+
+@app.get("/api/claims/{claim_id}")
+def get_claim(claim_id: str) -> dict:
+    conn = db.connect()
+    try:
+        claim = db.get_claim(conn, claim_id)
+        if claim is None:
+            raise HTTPException(status_code=404, detail=f"unknown claim_id: {claim_id}")
+        return claim
+    finally:
+        conn.close()
+
+
+@app.get("/api/policies")
+def list_policies() -> dict:
+    conn = db.connect()
+    try:
+        policies = [db.get_policy(conn, row["policy_no"]) for row in conn.execute("SELECT policy_no FROM policies ORDER BY policy_no")]
+        return {"policies": policies}
+    finally:
+        conn.close()
+
+
+@app.get("/api/garages")
+def list_garages() -> dict:
+    conn = db.connect()
+    try:
+        garages = [
+            {**g, "network": bool(g["network"])} for g in db.list_garages(conn)
+        ]
+        return {"garages": garages}
+    finally:
+        conn.close()

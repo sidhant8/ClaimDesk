@@ -18,8 +18,8 @@ step passes. Commands assume repo root.
 - **Verify:** reset → `sqlite3` counts: 13 claims, 12 policies, 11 garages, 0 notifications, 0 audit rows; `CL-0101` fields match `seed_claims.json`; reset twice → identical counts.
 
 ## 3. Customer filing
-- [ ] Form on :3000: policy, claim type, incident date, reported_at, garage, declarations, description, B1 document checklist, estimate lines (item, part_type, amount).
-- [ ] Submit → `POST /api/claims`; confirmation screen shows returned status/flags/payout/missing docs.
+- [x] Form on :3000: policy, claim type, incident date, reported_at, garage, declarations, description, B1 document checklist, estimate lines (item, part_type, amount).
+- [x] Submit → `POST /api/claims`; confirmation screen shows returned status/flags/payout/missing docs.
 - **Verify:** file a claim in the UI → claim_id shown; same payload via `curl` returns a contract-shaped response; row exists in SQLite; claim appears in ops queue (cross-visibility ①).
 
 ## 4. Ops queue and audited updates

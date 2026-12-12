@@ -20,6 +20,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from rules import notification_payload as rules_notification_payload
+
 SERVER_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SERVER_DIR.parent
 DATA_DIR = REPO_ROOT / "docs" / "local" / "2-student-kit" / "data"
@@ -181,3 +183,121 @@ def reset_db() -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+# --- claim helpers (Task 3: customer filing) -------------------------------
+
+
+def next_claim_id(conn: sqlite3.Connection) -> str:
+    """Continue the CL-0xxx sequence after the seed data (CL-0114, ...)."""
+    (max_n,) = conn.execute(
+        "SELECT COALESCE(MAX(CAST(SUBSTR(claim_id, 4) AS INTEGER)), 0) "
+        "FROM claims WHERE claim_id LIKE 'CL-%'"
+    ).fetchone()
+    return f"CL-{max_n + 1:04d}"
+
+
+def get_policy(conn: sqlite3.Connection, policy_no: str) -> dict | None:
+    row = conn.execute("SELECT data FROM policies WHERE policy_no=?", (policy_no,)).fetchone()
+    return json.loads(row["data"]) if row else None
+
+
+def get_garage(conn: sqlite3.Connection, garage_id: str | None) -> dict | None:
+    if not garage_id:
+        return None
+    row = conn.execute("SELECT * FROM garages WHERE garage_id=?", (garage_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_garages(conn: sqlite3.Connection) -> list[dict]:
+    return [dict(r) for r in conn.execute("SELECT * FROM garages ORDER BY garage_id")]
+
+
+def create_claim(conn: sqlite3.Connection, claim: dict, evaluation: dict) -> None:
+    """Persist a newly filed claim, its B4 outbox rows, and a FILED audit row."""
+    (seq,) = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM claims").fetchone()
+    stored = {
+        **claim,
+        "status": evaluation["status"],
+        "status_updated_at": claim["reported_at"],
+        "reminders_sent": 0,
+        "last_reminder_at": None,
+        "approved_amount_inr": None,
+        "source": "customer",
+        "evaluation": evaluation,
+    }
+    conn.execute(
+        "INSERT INTO claims VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            seq,
+            claim["claim_id"],
+            claim["policy_no"],
+            claim["claim_type"],
+            claim["incident_date"],
+            claim["reported_at"],
+            claim.get("garage_id"),
+            evaluation["status"],
+            claim["reported_at"],
+            0,
+            None,
+            None,
+            "customer",
+            json.dumps(stored),
+        ),
+    )
+    for template in evaluation["notifications"]:
+        payload = rules_notification_payload(template, claim, evaluation)
+        conn.execute(
+            "INSERT INTO notifications (claim_id, template, payload, created_at) VALUES (?,?,?,?)",
+            (claim["claim_id"], template, json.dumps(payload), claim["reported_at"]),
+        )
+    conn.execute(
+        "INSERT INTO audit_log (claim_id, actor, action, note, created_at) VALUES (?,?,?,?,?)",
+        (claim["claim_id"], "customer", "FILED", claim.get("description", ""), claim["reported_at"]),
+    )
+
+
+def list_claims(conn: sqlite3.Connection) -> list[dict]:
+    """Queue view: one row per claim, seed and customer filings alike."""
+    out = []
+    for row in conn.execute("SELECT data, source FROM claims ORDER BY seq"):
+        d = json.loads(row["data"])
+        ev = d.get("evaluation") or {}
+        out.append(
+            {
+                "claim_id": d["claim_id"],
+                "policy_no": d["policy_no"],
+                "claim_type": d["claim_type"],
+                "incident_date": d["incident_date"],
+                "reported_at": d["reported_at"],
+                "garage_id": d.get("garage_id"),
+                "status": d["status"],
+                "estimated_payable_inr": ev.get("estimated_payable_inr"),
+                "flags": ev.get("flags", []),
+                "source": row["source"],
+            }
+        )
+    return out
+
+
+def get_claim(conn: sqlite3.Connection, claim_id: str) -> dict | None:
+    """Full claim (data JSON) plus outbox and audit trail for detail views."""
+    row = conn.execute("SELECT data FROM claims WHERE claim_id=?", (claim_id,)).fetchone()
+    if not row:
+        return None
+    d = json.loads(row["data"])
+    d["outbox"] = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT template, payload, created_at FROM notifications WHERE claim_id=? ORDER BY id",
+            (claim_id,),
+        )
+    ]
+    d["audit"] = [
+        dict(r)
+        for r in conn.execute(
+            "SELECT actor, action, note, created_at FROM audit_log WHERE claim_id=? ORDER BY id",
+            (claim_id,),
+        )
+    ]
+    return d
