@@ -203,7 +203,7 @@ export default function App() {
   const [alcohol, setAlcohol] = useState(false)
   const [commercial, setCommercial] = useState(false)
   const [cause, setCause] = useState('collision')
-  const [docs, setDocs] = useState<Set<string>>(new Set(REQUIRED_DOCS.accident))
+  const [docs, setDocs] = useState<Set<string>>(new Set())
   const [lines, setLines] = useState<EstimateLine[]>([{ item: '', part_type: 'plastic', amount_inr: 0 }])
   const [route, setRoute] = useState<Route>(parseHash)
 
@@ -335,7 +335,7 @@ export default function App() {
 
   function changeClaimType(type: ClaimType) {
     setClaimType(type)
-    setDocs(new Set(REQUIRED_DOCS[type])) // default: all required docs ticked
+    setDocs(new Set()) // start unchecked — the customer ticks what they actually have
   }
 
   function toggleDoc(doc: string) {
