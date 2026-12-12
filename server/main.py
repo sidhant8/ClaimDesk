@@ -127,6 +127,30 @@ class ClaimUpdate(BaseModel):
     actor: str
 
 
+class SLARequest(BaseModel):
+    """Body for the judge-contract SLA job: {"now": "2026-12-12T18:00:00"}."""
+
+    now: str
+
+
+@app.post("/api/admin/run-sla")
+def run_sla(req: SLARequest) -> dict:
+    """Judge contract (Part C): run the B5 SLA job as of `now` (naive IST).
+    S1 reminders, S2 auto-close, S3 breach alerts. Idempotent per `now`:
+    reminders advance a counter, auto-closed claims leave DOCS_PENDING, and
+    breach alerts are raised once per claim."""
+    try:
+        rules.parse_ts(req.now)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    conn = db.connect()
+    try:
+        return {"actions": db.apply_sla(conn, req.now, db.sla_rows(conn))}
+    finally:
+        conn.close()
+
+
 @app.post("/api/claims/{claim_id}/updates")
 def update_claim(claim_id: str, update: ClaimUpdate) -> dict:
     """App-only (additive): ops status update with an audit trail.

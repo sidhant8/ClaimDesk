@@ -285,6 +285,70 @@ def notifications_for(status: str) -> list[str]:
     return ["ACK"]  # new claim, MANUAL/SENIOR_REVIEW, REJECT_RECOMMENDED
 
 
+# --- SLA job (B5) ------------------------------------------------------------
+# S1  DOCS_PENDING, <3 reminders, >=72h since last reminder (or status_updated_at
+#     when no reminder has been sent)          -> REMINDER_SENT
+# S2  DOCS_PENDING, 3 reminders, >=15 days since status_updated_at -> AUTO_CLOSED
+# S3  MANUAL_REVIEW or SENIOR_REVIEW, >48h since status_updated_at -> SLA_BREACH
+# Reminders intentionally do NOT touch status_updated_at: the kit anchors S1 on
+# the last reminder but S2 on status_updated_at, so the 15-day auto-close clock
+# must not be pushed forward by reminders.
+
+MAX_REMINDERS = 3
+REMINDER_AFTER_H = 72
+AUTO_CLOSE_AFTER_DAYS = 15
+BREACH_AFTER_H = 48
+REVIEW_STATUSES = {"MANUAL_REVIEW", "SENIOR_REVIEW"}
+
+
+def parse_ts(s: str) -> datetime:
+    """Parse the kit's naive IST timestamp (no timezone suffix)."""
+    s = s.strip()
+    for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+    raise ValueError(f"unparseable timestamp: {s!r}")
+
+
+def sla_scan(now: str, claims: list[dict]) -> list[dict]:
+    """Pure B5 evaluation. `claims` rows carry: claim_id, status,
+    status_updated_at, reported_at, reminders_sent, last_reminder_at,
+    breach_notified. Returns one action per eligible claim, in input order."""
+    now_dt = parse_ts(now)
+    actions: list[dict] = []
+
+    for c in claims:
+        status = c["status"]
+
+        if status == "DOCS_PENDING":
+            if (c.get("reminders_sent") or 0) < MAX_REMINDERS:  # S1
+                anchor = c.get("last_reminder_at") or c.get("status_updated_at") or c.get("reported_at")
+                if anchor:
+                    elapsed = (now_dt - parse_ts(anchor)).total_seconds()
+                    if elapsed >= REMINDER_AFTER_H * 3600:
+                        actions.append(
+                            {"claim_id": c["claim_id"], "action": "REMINDER_SENT"}
+                        )
+            else:  # S2: 3 reminders already sent
+                anchor = c.get("status_updated_at") or c.get("reported_at")
+                if anchor:
+                    elapsed = (now_dt - parse_ts(anchor)).total_seconds()
+                    if elapsed >= AUTO_CLOSE_AFTER_DAYS * 86400:
+                        actions.append({"claim_id": c["claim_id"], "action": "AUTO_CLOSED"})
+            continue
+
+        if status in REVIEW_STATUSES:  # S3
+            anchor = c.get("status_updated_at") or c.get("reported_at")
+            if anchor:
+                elapsed = (now_dt - parse_ts(anchor)).total_seconds()
+                if elapsed > BREACH_AFTER_H * 3600 and not c.get("breach_notified"):
+                    actions.append({"claim_id": c["claim_id"], "action": "SLA_BREACH"})
+
+    return actions
+
+
 # --- entry point -------------------------------------------------------------
 
 

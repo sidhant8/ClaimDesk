@@ -23,6 +23,9 @@ function payloadDetail(template: string, payload: string | null): string | undef
     if (template === 'DOCS_MISSING' && Array.isArray(p.missing_documents)) {
       return `Send us: ${(p.missing_documents as string[]).join(', ').replaceAll('_', ' ')}`
     }
+    if (template === 'REMINDER' && Array.isArray(p.missing_documents)) {
+      return `Still waiting for: ${(p.missing_documents as string[]).join(', ').replaceAll('_', ' ')}`
+    }
     if (template === 'APPROVED' && typeof p.amount_inr === 'number') {
       return `${inr(p.amount_inr)} on its way to your bank account`
     }

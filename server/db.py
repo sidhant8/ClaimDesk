@@ -265,6 +265,95 @@ def claims_for_policy(conn: sqlite3.Connection, policy_no: str) -> list[dict]:
     return [json.loads(r["data"]) for r in rows]
 
 
+def sla_rows(conn: sqlite3.Connection) -> list[dict]:
+    """Inputs for the B5 SLA scan: every claim with its reminder/anchor fields,
+    plus whether an SLA_BREACH alert was already raised (S3 dedupe)."""
+    out = []
+    for row in conn.execute(
+        "SELECT claim_id, status, status_updated_at, reminders_sent, last_reminder_at, data "
+        "FROM claims ORDER BY seq"
+    ):
+        d = json.loads(row["data"])
+        breach = conn.execute(
+            "SELECT 1 FROM notifications WHERE claim_id=? AND template='SLA_BREACH' LIMIT 1",
+            (row["claim_id"],),
+        ).fetchone()
+        out.append(
+            {
+                "claim_id": row["claim_id"],
+                "status": row["status"],
+                "status_updated_at": row["status_updated_at"],
+                "reported_at": d.get("reported_at"),
+                "reminders_sent": row["reminders_sent"],
+                "last_reminder_at": row["last_reminder_at"],
+                "breach_notified": bool(breach),
+            }
+        )
+    return out
+
+
+def apply_sla(conn: sqlite3.Connection, now: str, candidates: list[dict]) -> list[dict]:
+    """Run rules.sla_scan and persist the mutations (reminders, auto-close,
+    breach alerts) in one transaction. Returns the contract action list."""
+    results = rules.sla_scan(now, candidates)
+
+    for r in results:
+        cid = r["claim_id"]
+        row = conn.execute("SELECT data FROM claims WHERE claim_id=?", (cid,)).fetchone()
+        if not row:
+            continue
+        d = json.loads(row["data"])
+
+        if r["action"] == "REMINDER_SENT":
+            count = (conn.execute("SELECT reminders_sent FROM claims WHERE claim_id=?", (cid,)).fetchone()[0]) + 1
+            conn.execute(
+                "UPDATE claims SET reminders_sent=?, last_reminder_at=? WHERE claim_id=?",
+                (count, now, cid),
+            )
+            d["reminders_sent"] = count
+            d["last_reminder_at"] = now
+            conn.execute("UPDATE claims SET data=? WHERE claim_id=?", (json.dumps(d), cid))
+            payload = {"missing_documents": rules.missing_documents(d)}
+            conn.execute(
+                "INSERT INTO notifications (claim_id, template, payload, created_at) VALUES (?,?,?,?)",
+                (cid, "REMINDER", json.dumps(payload), now),
+            )
+
+        elif r["action"] == "AUTO_CLOSED":
+            d["status"] = "AUTO_CLOSED"
+            d["status_updated_at"] = now
+            d.setdefault("status_history", []).append(
+                {
+                    "from": d.get("status", "DOCS_PENDING"),
+                    "to": "AUTO_CLOSED",
+                    "at": now,
+                    "actor": "sla-job",
+                    "note": "Auto-closed: 3 reminders sent with no response for 15 days.",
+                }
+            )
+            conn.execute(
+                "UPDATE claims SET status='AUTO_CLOSED', status_updated_at=?, data=? WHERE claim_id=?",
+                (now, json.dumps(d), cid),
+            )
+            conn.execute(
+                "INSERT INTO notifications (claim_id, template, payload, created_at) VALUES (?,?,?,?)",
+                (cid, "AUTO_CLOSED", json.dumps({"claim_id": cid}), now),
+            )
+            conn.execute(
+                "INSERT INTO audit_log (claim_id, actor, action, note, created_at) VALUES (?,?,?,?,?)",
+                (cid, "sla-job", "AUTO_CLOSED", "Auto-closed after 3 unanswered reminders (15 days).", now),
+            )
+
+        elif r["action"] == "SLA_BREACH":
+            conn.execute(
+                "INSERT INTO notifications (claim_id, template, payload, created_at) VALUES (?,?,?,?)",
+                (cid, "SLA_BREACH", json.dumps({"to": "ops-lead", "claim_id": cid}), now),
+            )
+
+    conn.commit()
+    return [{"claim_id": r["claim_id"], "action": r["action"]} for r in results]
+
+
 def list_claims(conn: sqlite3.Connection) -> list[dict]:
     """Queue view: one row per claim, seed and customer filings alike."""
     out = []

@@ -37,7 +37,7 @@ step passes. Commands assume repo root.
 - **Verify:** `python3 check_practice.py http://localhost:8000` → 7/7 PASS; spot-check metal bracket boundaries (months 6/7, 12/13, 24/25, 36/37, 48/49, 60/61), 3rd zero-dep claim, duplicate within 3 days, NCB-advisory case.
 
 ## 7. SLA job and practice checker
-- [ ] `POST /api/admin/run-sla` `{"now": ...}`: S1 reminders, S2 auto-close, S3 breach per B5.
+- [x] `POST /api/admin/run-sla` `{"now": ...}`: S1 reminders, S2 auto-close, S3 breach per B5.
 - **Verify:** run-sla at `now=2026-12-12T18:00:00` on seed → hand-check each action against S1–S3; edge-time tests (71h59m vs 72h, day 14 vs 15, 48h01m); re-run at same `now` → no duplicate reminders.
 
 ## 8. README and demo
