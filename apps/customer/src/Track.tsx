@@ -111,8 +111,10 @@ export default function Track({ initialId }: { initialId: string }) {
 
   return (
     <>
-      <h1>Track your claim</h1>
-      <p className="form-sub">Every update from our claims team lands here the moment it happens.</p>
+      <header className="page-head">
+        <h1 className="page-title">Track a claim</h1>
+        <p className="page-sub">Every update from our claims team lands here the moment it happens.</p>
+      </header>
 
       <form
         className="card track-form"
@@ -143,7 +145,7 @@ export default function Track({ initialId }: { initialId: string }) {
 
       {state === 'missing' && (
         <div className="card notfound">
-          <h2>Hmm, we couldn't find that claim 🤔</h2>
+          <h2>We couldn't find that claim</h2>
           <p>
             Double-check the ID from your confirmation (it looks like <strong>CL-0117</strong>). Filed it just now?
             Give it a moment and try again.
@@ -195,7 +197,7 @@ export default function Track({ initialId }: { initialId: string }) {
             </button>
           </div>
 
-          <h3>Journey so far</h3>
+          <h3 className="journey-title">Journey so far</h3>
           <ul className="journey">
             {buildTimeline(detail).map((e, i) => (
               <li key={i}>

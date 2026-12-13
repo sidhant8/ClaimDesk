@@ -1,111 +1,113 @@
+/* ClaimDesk customer app — PEACOCK POP ART base.
+   Peacock palette poured into a pop art mould: ivory paper, deep navy ink,
+   Ben-Day halftone dots, drifting teal/purple glows. Component styling in
+   App.css. */
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --display: 'Arial Black', 'Avenir Next', 'Helvetica Neue', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
+  font: 16px/1.5 var(--sans);
+  color: var(--ink, #0d3b4f);
+  /* ivory paper with a whisper of seafoam */
+  background-color: #f9f5ea;
+  background-image:
+    /* Ben-Day halftone, navy ink */
+    radial-gradient(rgba(13, 59, 79, 0.05) 1.3px, transparent 1.4px),
+    /* peacock washes: teal, purple, gold drifting */
+    radial-gradient(620px 460px at 8% -10%, rgba(14, 143, 139, 0.14), transparent 62%),
+    radial-gradient(560px 420px at 94% 4%, rgba(92, 58, 142, 0.13), transparent 60%),
+    radial-gradient(640px 460px at 50% 112%, rgba(217, 164, 65, 0.14), transparent 62%),
+    linear-gradient(155deg, #f9f5ea 0%, #f2f2e6 48%, #eaf1ec 100%);
+  background-size: 20px 20px, auto, auto, auto, auto;
+  background-attachment: fixed;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* two iridescent glows — teal and purple — drifting behind the page */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  width: 44vw;
+  height: 44vw;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.28;
+  z-index: -1;
+  pointer-events: none;
+}
+
+body::before {
+  left: -12vw;
+  top: -14vw;
+  background: radial-gradient(circle, #0e8f8b 0%, transparent 70%);
+  animation: blob-a 19s ease-in-out infinite alternate;
+}
+
+body::after {
+  right: -14vw;
+  bottom: -16vw;
+  background: radial-gradient(circle, #5c3a8e 0%, transparent 70%);
+  animation: blob-b 23s ease-in-out infinite alternate;
+}
+
+@keyframes blob-a {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(9vw, 7vh) scale(1.16);
+  }
+}
+
+@keyframes blob-b {
+  from {
+    transform: translate(0, 0) scale(1.08);
+  }
+  to {
+    transform: translate(-8vw, -6vh) scale(0.95);
+  }
+}
+
+#root {
+  min-height: 100vh;
 }
 
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+h2,
+h3 {
+  color: var(--ink, #0d3b4f);
+  margin: 0;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
 p {
   margin: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+::selection {
+  background: #0e8f8b;
+  color: #f9f5ea;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after {
+    animation: none;
+  }
 }
